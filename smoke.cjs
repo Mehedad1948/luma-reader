@@ -327,11 +327,22 @@ app.once('browser-window-created', (_, win) => {
             "el('seek').value=45000;el('seek').dispatchEvent(new Event('input'));el('seek').dispatchEvent(new Event('change'))",
           );
           assert(
-            await exec("el('viewport').scrollTop>1000&&el('partProgress').textContent.includes('۴۵')"),
+            await exec(
+              "el('viewport').scrollTop>1000&&el('where').textContent==='فصل ۴۵٪' && !el('where').childElementCount",
+            ),
           );
           await exec("el('where').click()");
-          assert(await exec("el('where').dataset.scale==='book'&&el('seek').value<45000"));
-          await exec("el('where').click();el('viewport').scrollTop=0");
+          assert(
+            await exec(
+              "el('where').dataset.scale==='book'&&el('seek').value<45000 && /^کتاب [۰-۹]+٪$/.test(el('where').textContent) && el('where').title.includes('بخش')",
+            ),
+          );
+          await exec("el('toast').hidePopover()");
+          await snap('book-progress');
+          await exec("el('where').click()");
+          assert.equal(await exec("el('where').textContent"), 'فصل ۴۵٪');
+          await snap('chapter-progress');
+          await exec("el('viewport').scrollTop=0");
           await until("el('seek').value==='0'");
           await delay(150);
           await exec("el('toast').hidePopover();selectPiece('#page p .tr-line',27)");

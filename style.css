@@ -1124,53 +1124,26 @@ footer {
   appearance: none;
 }
 #where {
-  padding: 3px 12px;
-  gap: 12px;
-  font-size: 13px;
-  min-height: 38px;
-  color: var(--fg);
+  min-width: 6em;
+  padding: 3px 4px;
+  font-size: 14px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
+  background: transparent;
+  color: var(--fg);
+  transition: color 0.15s;
 }
-#where .location,
-#where .metrics {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-#where svg {
-  width: 15px;
-  height: 15px;
-  color: var(--muted);
-}
-#where .metrics {
-  color: var(--muted);
-  gap: 2px;
-}
-.metrics span {
-  padding: 3px 8px;
-  border-radius: 8px;
-  min-width: 66px;
-  font-size: 12px;
-}
-#where[data-scale='part'] #partProgress,
-#where[data-scale='book'] #bookProgress {
+#where:hover {
   color: var(--accent);
-  background: var(--tint);
-  font-weight: 750;
+}
+#where:active {
+  transform: none;
 }
 #reader footer {
   gap: clamp(4px, 1vw, 16px);
   padding: 10px 16px;
 }
 @media (max-width: 1100px) {
-  #where {
-    flex-direction: column;
-    gap: 0;
-    padding: 0 3px;
-  }
-  .metrics span {
-    padding: 1px 5px;
-  }
   #reader footer {
     padding-block: 6px;
   }

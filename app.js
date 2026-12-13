@@ -11,7 +11,6 @@ import {
   RefreshCw,
   ScanText,
   SlidersHorizontal,
-  ArrowLeftRight,
   Cable,
   Pencil,
   Languages,
@@ -51,7 +50,6 @@ const $ = (id) => document.getElementById(id);
 const fa = (n) => n.toLocaleString('fa');
 const icons = {
   SlidersHorizontal,
-  ArrowLeftRight,
   Eye,
   EyeOff,
   ExternalLink,

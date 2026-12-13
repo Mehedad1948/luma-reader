@@ -9,32 +9,26 @@ export function setupReading({ $, current, render, fa }) {
   const span = () => Math.max(0, view.scrollHeight - view.clientHeight);
   const fraction = () => (span() ? Math.max(0, Math.min(1, view.scrollTop / span())) : 1);
   const percent = (value) => fa(Math.round(value * 100)) + '٪';
-  function label(element, text) {
-    if (element.textContent !== text) element.textContent = text;
+  const localLabel = () => (current().format === 'PDF' && scope.end - scope.start === 1 ? 'صفحه' : 'فصل');
+  function showProgress(value) {
+    const text = percent(value);
+    const label = (whole ? 'کتاب' : localLabel()) + ' ' + text;
+    if (where.textContent !== label) where.textContent = label;
+    slider.setAttribute('aria-valuetext', text);
   }
   function refresh() {
     const book = current();
     if (!book || !scope || drag) return;
     const pos = book.position + fraction();
-    const local = (pos - scope.start) / (scope.end - scope.start);
-    const total = pos / book.count;
-    const caption = book.format === 'PDF' && scope.end - scope.start === 1 ? 'صفحه' : 'فصل';
-    label($('partProgress'), caption + ' ' + percent(local));
-    label($('bookProgress'), 'کتاب ' + percent(total));
+    const value = whole ? pos / book.count : (pos - scope.start) / (scope.end - scope.start);
+    const caption = localLabel();
+    const location =
+      (book.format === 'PDF' ? 'صفحهٔ ' : 'بخش ') + fa(book.position + 1) + ' از ' + fa(book.count);
     where.dataset.scale = whole ? 'book' : 'part';
-    where.title = whole ? 'تغییر به پیشرفت ' + caption : 'تغییر به پیشرفت کل کتاب';
-    where.setAttribute(
-      'aria-label',
-      [
-        $('locationLabel').textContent,
-        $('partProgress').textContent,
-        $('bookProgress').textContent,
-        where.title,
-      ].join('، '),
-    );
+    where.title = location + '، ' + (whole ? 'تغییر به پیشرفت ' + caption : 'تغییر به پیشرفت کل کتاب');
     slider.setAttribute('aria-label', whole ? 'موقعیت در کل کتاب' : 'موقعیت در ' + caption);
-    slider.value = Math.round((whole ? total : local) * Number(slider.max));
-    slider.setAttribute('aria-valuetext', whole ? percent(total) : percent(local));
+    slider.value = Math.round(value * Number(slider.max));
+    showProgress(value);
     slider.disabled = !whole && scope.end - scope.start === 1 && !span();
     slider.title = slider.disabled ? 'تمام متن در همین نما دیده می‌شود' : slider.getAttribute('aria-label');
   }
@@ -42,8 +36,6 @@ export function setupReading({ $, current, render, fa }) {
     const book = current();
     drag = false;
     scope = { start: book.position, end: book.position + 1 };
-    $('locationLabel').textContent =
-      (book.format === 'PDF' ? 'صفحهٔ ' : 'بخش ') + fa(book.position + 1) + ' از ' + fa(book.count);
     slider.disabled = true;
   }
   function destination() {
@@ -63,10 +55,7 @@ export function setupReading({ $, current, render, fa }) {
     drag = true;
     const { index, offset } = destination();
     if (index === current().position) view.scrollTop = offset * span();
-    const text = percent(Number(slider.value) / Number(slider.max));
-    $(whole ? 'bookProgress' : 'partProgress').textContent =
-      (whole ? 'کتاب ' : $('partProgress').textContent.split(' ')[0] + ' ') + text;
-    slider.setAttribute('aria-valuetext', text);
+    showProgress(Number(slider.value) / Number(slider.max));
   };
   slider.onchange = () => {
     drag = false;
