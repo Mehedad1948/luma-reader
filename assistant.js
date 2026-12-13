@@ -1,11 +1,11 @@
 import MarkdownIt from 'markdown-it';
 
 // Model responses are untrusted. Keep typography, without HTML, navigation or media loads.
-const markdown = new MarkdownIt({ html: false, linkify: false, breaks: true });
+export const markdown = new MarkdownIt({ html: false, linkify: false, breaks: true });
 markdown.renderer.rules.image = () => '';
 markdown.renderer.rules.link_open = markdown.renderer.rules.link_close = () => '';
 
-export function setupAI($, db, notify, current, showSummaries) {
+export function setupAI($, db, notify, current, showSummaries, onSummary) {
   const api = window.luma;
   const settings = $('settings');
   const assistant = $('assistant');
@@ -327,6 +327,7 @@ export function setupAI($, db, notify, current, showSummaries) {
       record.updated = Date.now();
     }
     await db.put('drafts', record, key);
+    if (task === 'summary') onSummary(key.split(':')[0]);
     if (task === 'summary') savedText = record.text;
   }
   $('answer').oninput = () => {
@@ -454,7 +455,7 @@ export function setupAI($, db, notify, current, showSummaries) {
       $('generate').textContent = partial ? 'ادامه' : $('answer').value ? 'تولید دوباره' : 'شروع';
     }
   };
-  return { listSummaries };
+  return { listSummaries, summaries };
 }
 
 function splitText(text, limit) {

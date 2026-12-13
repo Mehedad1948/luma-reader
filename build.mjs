@@ -67,3 +67,39 @@ for (const name of [
 }
 await writeFile('dist/NOTICES.txt', licenses);
 await samples();
+const { version } = JSON.parse(await readFile('package.json', 'utf8'));
+await build({
+  entryPoints: ['bridge.js', 'index-worker.js', 'server.js'],
+  platform: 'node',
+  format: 'cjs',
+  target: 'node22',
+  bundle: true,
+  outdir: 'dist',
+  outExtension: { '.js': '.cjs' },
+  define: { LUMA_VERSION: JSON.stringify(version) },
+  metafile: true,
+}).then(async ({ metafile }) => {
+  const packages = new Set(
+    Object.keys(metafile.inputs)
+      .filter((path) => path.includes('node_modules/'))
+      .map((path) => path.match(/^.*node_modules\/(?:@[^/]+\/)?[^/]+/)[0]),
+  );
+  const notices = [];
+  for (const name of packages) {
+    for (const file of [
+      'LICENSE',
+      'LICENSE.md',
+      'LICENSE.txt',
+      'LICENSE-MIT',
+      'LICENSE-MIT.txt',
+      'License',
+    ]) {
+      const license = await readFile(name + '/' + file, 'utf8').catch(() => null);
+      if (license) {
+        notices.push(name + '\n' + license);
+        break;
+      }
+    }
+  }
+  await writeFile('dist/MCP-NOTICES.txt', notices.join('\n\n'));
+});

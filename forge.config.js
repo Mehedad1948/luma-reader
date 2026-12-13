@@ -1,6 +1,9 @@
 module.exports = {
   packagerConfig: {
-    asar: true,
+    asar: {
+      unpack:
+        '**/{index-worker.cjs,server.cjs,model_quantized.onnx,tokenizer*.json,ort-wasm-simd-threaded.wasm,ort-wasm-simd-threaded.mjs}',
+    },
     appBundleId: 'org.lumareader.desktop',
     icon: 'icon',
     ignore: /^\/(?!dist(?:\/|$)|package\.json$)/,

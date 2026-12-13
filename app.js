@@ -1,6 +1,9 @@
+import { setupResearch } from './research.js';
 import { openDB } from 'idb';
 import {
   createIcons,
+  ScanText,
+  Cable,
   Pencil,
   Languages,
   createElement,
@@ -38,6 +41,8 @@ import { setupAI } from './assistant.js';
 const $ = (id) => document.getElementById(id);
 const fa = (n) => n.toLocaleString('fa');
 const icons = {
+  ScanText,
+  Cable,
   Pencil,
   Languages,
   Library,
@@ -127,6 +132,7 @@ const assistant = setupAI(
   notify,
   () => ({ active, source }),
   () => setPane('summaries'),
+  (id) => research.sync(id, 'summaries'),
 );
 document.documentElement.classList.toggle('dark', localStorage.theme === 'dark');
 document.querySelectorAll('.theme').forEach(
@@ -241,6 +247,7 @@ document.ondrop = (e) => {
 };
 
 function setCollection(value) {
+  research.hide();
   collection = value;
   for (const el of $('categories').querySelectorAll('button'))
     el.classList.toggle('selected', el.dataset.filter === value);
@@ -286,6 +293,12 @@ function options(book) {
         button(
           'حذف کتاب',
           async () => {
+            try {
+              await research.remove(book.id);
+            } catch {
+              notify('حذف نمایه ممکن نشد. دوباره تلاش کنید.');
+              return;
+            }
             const tx = db.transaction(['books', 'files', 'drafts', 'vectors'], 'readwrite');
             for (const store of ['books', 'files']) tx.objectStore(store).delete(book.id);
             for (const store of ['drafts', 'vectors'])
@@ -308,6 +321,10 @@ function options(book) {
     book.title,
     node('span', 'hint', book.format + ' · ' + fa(book.count) + (book.format === 'PDF' ? ' صفحه' : ' بخش')),
     finish,
+    button('پژوهش در این کتاب', () => {
+      $('panel').close();
+      research.open(book);
+    }),
     remove,
   );
 }
@@ -421,7 +438,7 @@ view.onscroll = () => {
   positionTimer = setTimeout(storePosition, 220);
 };
 window.addEventListener('pagehide', storePosition);
-async function read(book) {
+async function read(book, hit) {
   if (active) return;
   active = book;
   try {
@@ -437,7 +454,9 @@ async function read(book) {
     drawChapters();
     $('library').hidden = true;
     $('reader').hidden = false;
-    await render(book.position, book.offset);
+    await render(hit ? hit.section - 1 : book.position, hit ? 0 : book.offset);
+    if (hit && active === book)
+      search.reveal(hit).catch(() => notify('بخش باز شد، اما تعیین محل دقیق متن ممکن نشد.'));
   } catch {
     active = null;
     notify('باز کردن کتاب ممکن نشد.');
@@ -544,7 +563,15 @@ $('mark').onclick = () => {
   drawChapters();
 };
 let pane = null;
-const search = setupSearch({ $, db, current: () => ({ source, active }), render, textRange, fa });
+const search = setupSearch({
+  $,
+  db,
+  hasIndex: (id) => research.hasIndex(id),
+  current: () => ({ source, active }),
+  render,
+  textRange,
+  fa,
+});
 function updateChapter() {
   const current = $('chapters').querySelector('.selected');
   current?.classList.remove('selected');
@@ -702,7 +729,8 @@ $('highlight').onclick = () => {
     const end = start + text.length;
     if (!notes.some((n) => n.part === active.position && n.start === start && n.end === end)) {
       notes.push({ start, end, text, part: active.position });
-      save(active);
+      const updated = active;
+      save(updated).then(() => research.sync(updated.id, 'highlights'));
     }
     selection.removeAllRanges();
     paintNotes();
@@ -733,7 +761,8 @@ $('highlight').onclick = () => {
         () => {
           active.notes = active.notes.filter((n) => n !== note);
           row.remove();
-          save(active);
+          const updated = active;
+          save(updated).then(() => research.sync(updated.id, 'highlights'));
           paintNotes();
         },
         Trash2,
@@ -750,6 +779,7 @@ document.onkeydown = (e) => {
     if (['KeyK', 'KeyF'].includes(e.code)) {
       e.preventDefault();
       if (active && source) setPane('find');
+      else if (!$('research').hidden) research.find();
       else $('query').focus();
     }
     if (!active && e.code === 'KeyO') {
@@ -768,6 +798,7 @@ document.onkeydown = (e) => {
   if (e.key === 'ArrowRight') $('prev').click();
 };
 
+const research = setupResearch({ $, db, books, read, assistant, node, notify, fa, searchKey });
 speechSynthesis.getVoices();
 if (!(await db.get('settings', 'initialized'))) {
   $('add').disabled = true;
@@ -787,3 +818,4 @@ if (!(await db.get('settings', 'initialized'))) {
   $('add').disabled = false;
 }
 draw();
+research.init();

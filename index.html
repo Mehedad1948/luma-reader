@@ -24,12 +24,13 @@
           <button data-filter="EPUB"><i data-icon="Book"></i>EPUB</button>
           <button data-filter="PDF"><i data-icon="FileText"></i>PDF</button>
         </nav>
+        <button id="openResearch"><i data-icon="ScanText"></i>پژوهش</button>
         <div class="bottom">
           <button id="manage"><i data-icon="Sparkles"></i>اتصال هوش مصنوعی</button>
           <button class="theme"><i data-icon="Moon"></i>تغییر پوسته</button>
         </div>
       </aside>
-      <main>
+      <main id="shelfView">
         <header class="top">
           <label class="find"
             ><i data-icon="Search"></i
@@ -70,6 +71,139 @@
             <h3></h3>
             <button></button>
           </div>
+        </div>
+      </main>
+      <main id="research" hidden>
+        <header class="research-head">
+          <h2>پژوهش</h2>
+          <div class="research-tabs">
+            <button id="tabFind" aria-controls="discover"><i data-icon="Search"></i>جست‌وجو</button>
+            <button id="tabSources" aria-controls="sources"><i data-icon="Library"></i>منابع</button>
+            <button id="tabAgents" aria-controls="agents"><i data-icon="Cable"></i>اتصال به ایجنت</button>
+          </div>
+        </header>
+        <div id="researchScroll">
+          <section id="discover" hidden>
+            <div class="r-lead">
+              <div class="eyebrow"><i data-icon="ScanText"></i>جست‌وجوی آفلاین</div>
+              <h1>دنبال چه می‌گردید؟</h1>
+              <form id="researchForm">
+                <div class="r-field">
+                  <input
+                    type="search"
+                    dir="auto"
+                    required
+                    maxlength="512"
+                    id="researchQuery"
+                    placeholder="یک موضوع، عبارت یا پرسش بنویسید…"
+                    aria-label="جست‌وجو در متن کتاب‌ها"
+                  />
+                  <button class="primary" id="runQuery"><i data-icon="Search"></i>جست‌وجو</button>
+                </div>
+                <div class="r-line">
+                  <select id="searchSource" aria-label="انتخاب منبع"></select>
+                  <select id="researchMode" aria-label="نوع جست‌وجو">
+                    <option value="hybrid">معنایی و واژه‌ای</option>
+                    <option value="literal">عبارت دقیق</option>
+                  </select>
+                  <button type="button" class="r-link" id="moreSources">مدیریت منابع</button>
+                </div>
+              </form>
+            </div>
+            <p class="hint" id="researchStatus" role="status"></p>
+            <div id="askBar" hidden class="r-box">
+              <div class="r-line">
+                <strong>پاسخ با استناد به منابع</strong
+                ><select id="askService" aria-label="سرویس پاسخ"></select
+                ><button id="ask" class="tint"></button>
+              </div>
+              <p id="askHint" class="hint"></p>
+              <div id="groundedAnswer" dir="auto" aria-live="polite"></div>
+            </div>
+            <div id="excerpts"></div>
+          </section>
+          <section id="sources" hidden>
+            <div class="r-box r-banner">
+              <div class="r-line">
+                <strong id="indexCount"></strong><button id="pauseIndex" class="tint"></button>
+              </div>
+              <p class="hint">
+                هر کتاب را یک بار روی همین دستگاه آماده کنید. بعد از بستن لوما، کار در اجرای بعدی ادامه پیدا
+                می‌کند. کتاب‌ها پیش‌فرض خصوصی‌اند.
+              </p>
+              <div class="r-line">
+                <small id="dbSize"></small
+                ><button class="r-link" id="goAgents">تنظیمات اتصال <i data-icon="ChevronLeft"></i></button>
+              </div>
+            </div>
+            <div class="r-line r-filter">
+              <label class="find"
+                ><i data-icon="Search"></i
+                ><input
+                  id="sourceFilter"
+                  type="search"
+                  dir="auto"
+                  placeholder="پیدا کردن کتاب…"
+                  aria-label="فیلتر منابع"
+              /></label>
+              <button id="goFind" class="primary">جست‌وجو در منابع</button>
+            </div>
+            <div id="sourceRows"></div>
+          </section>
+          <section id="agents" hidden>
+            <div class="r-box r-banner">
+              <div class="r-line">
+                <strong>دسترسی محلی با MCP</strong
+                ><label class="r-switch"
+                  ><input type="checkbox" id="enableAgents" role="switch" /><span id="accessState"></span
+                ></label>
+              </div>
+              <p class="hint">
+                فقط کتاب‌های مجاز از طریق لوما در دسترس‌اند، حتی وقتی برنامه بسته است. ایجنت ممکن است متن
+                دریافتی را برای سرویس ابری خود بفرستد.
+              </p>
+              <div class="r-line">
+                <small id="grants"></small
+                ><button class="r-link" id="pickBooks">
+                  انتخاب کتاب‌ها <i data-icon="ChevronLeft"></i>
+                </button>
+              </div>
+            </div>
+            <div class="r-box">
+              <div class="r-line">
+                <strong>آزمایش سرور محلی</strong
+                ><button class="tint" id="checkMcp"><i data-icon="CircleCheck"></i>آزمایش اتصال</button>
+              </div>
+              <p id="testResult" role="status" class="hint"></p>
+            </div>
+            <div class="r-box">
+              <div class="r-line">
+                <strong>راه‌اندازی در برنامهٔ مقصد</strong
+                ><select id="mcpClient" dir="ltr" aria-label="برنامهٔ مقصد">
+                  <option>Codex</option>
+                  <option>Claude Code</option>
+                  <option>Antigravity</option>
+                  <option value="json">MCP · JSON</option>
+                </select>
+              </div>
+              <p class="hint" id="guide"></p>
+              <pre dir="ltr" id="configText" tabindex="0"></pre>
+              <div class="r-line">
+                <button class="primary" id="copyConfig"><i data-icon="Copy"></i>کپی تنظیمات</button
+                ><small>پس از تغییر مسیر برنامه، دوباره کپی کنید.</small>
+              </div>
+            </div>
+            <div class="r-box">
+              <div class="r-line">
+                <strong>اولین پرسش را امتحان کنید</strong
+                ><button id="copyExample" class="tint">کپی پرسش</button>
+              </div>
+              <p id="example">
+                با ابزارهای لوما کتاب‌های در دسترس را فهرست کن. از اولین کتاب یک موضوع مهم پیدا کن و با
+                نقل‌قول کوتاه و ذکر فصل یا صفحه توضیح بده.
+              </p>
+            </div>
+          </section>
         </div>
       </main>
     </div>

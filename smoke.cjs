@@ -33,7 +33,7 @@ app.once('browser-window-created', (_, win) => {
   wc.setBackgroundThrottling(false);
   const exceptions = [];
   wc.on('console-message', (info) => {
-    if(info.message.startsWith('Uncaught')) exceptions.push(info.message);
+    if (info.message.startsWith('Uncaught')) exceptions.push(info.message);
     console.log(info.level, info.message.slice(0, 320), info.lineNumber);
   });
   wc.on('did-fail-load', (_, code, msg) => console.error(code, msg));
@@ -246,6 +246,99 @@ app.once('browser-window-created', (_, win) => {
       await exec("el('summariesPane').querySelector('button').click()");
       await until("el('summaryContent').textContent.includes('یادداشت من') && el('answer').hidden");
       assert.equal(calls, 3);
+      await exec("el('assistant').close();el('back').click();el('openResearch').click()");
+      await until("!el('sources').hidden && el('sourceRows').children.length>=4");
+      await exec(
+        "window.srcRow=()=>[...el('sourceRows').children].find(r=>r.querySelector('strong').textContent.includes('کاج'));srcRow().querySelector('button').click()",
+      );
+      await until("srcRow().querySelector('small').textContent.startsWith('آماده')");
+      await snap('sources');
+      const config = await exec("window.luma.index({action:'config'}).then(r=>r.value)");
+      const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
+      const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio.js');
+      const client = new Client({ name: 'luma-test', version: '1' });
+      await client.connect(new StdioClientTransport(config));
+      const tool = (name, args = {}) => client.callTool({ name, arguments: args });
+      assert.equal((await client.listTools()).tools.length, 9);
+      assert((await tool('list_books')).isError);
+      await exec("el('goAgents').click();el('enableAgents').click()");
+      await until("!el('checkMcp').disabled");
+      assert.equal((await tool('list_books')).structuredContent.results.length, 0);
+      await exec("el('pickBooks').click();srcRow().querySelector('[data-grant=shared]').click()");
+      await until("!!srcRow().querySelector('[data-grant=summaries]')");
+      const [{ bookId }] = (await tool('list_books')).structuredContent.results;
+      assert(bookId);
+      assert((await tool('get_highlights', { bookId })).isError);
+      assert((await tool('get_summaries', { bookId })).isError);
+      await exec("srcRow().querySelector('[data-grant=summaries]').click()");
+      await until(
+        "srcRow().querySelector('[data-grant=summaries]').checked&&!srcRow().querySelector('[data-grant=summaries]').disabled",
+      );
+      await exec("srcRow().querySelector('[data-grant=highlights]').click()");
+      await delay(400);
+      assert(
+        (await tool('get_summaries', { bookId })).structuredContent.results[0].text.includes('یادداشت من'),
+      );
+      assert((await tool('get_highlights', { bookId })).structuredContent.results.length);
+      assert((await tool('get_chapters', { bookId })).structuredContent.results.length > 1);
+      const [hit] = (await tool('search_books', { query: 'سنگ' })).structuredContent.results;
+      assert(hit.text.includes('سنگ'));
+      assert((await tool('search_exact', { query: 'سنگ' })).structuredContent.results.length);
+      const { passageId, section } = hit;
+      assert.equal((await tool('get_passage', { passageId })).structuredContent.results[0].text, hit.text);
+      assert.equal(
+        (await tool('get_citation', { passageId })).structuredContent.results[0].section,
+        section,
+      );
+      assert(
+        (await tool('search_chapter', { bookId, section, query: 'آب' })).structuredContent.results.every(
+          (r) => r.section === section,
+        ),
+      );
+      await exec("el('goAgents').click();el('checkMcp').click()");
+      await until("el('testResult').textContent.includes('برقرار شد')");
+      await snap('agents');
+      await exec("el('pickBooks').click();srcRow().querySelector('[data-grant=shared]').click()");
+      await until("!srcRow().querySelector('[data-grant=summaries]')");
+      assert((await tool('get_passage', { passageId })).isError);
+      assert.equal((await tool('search_exact', { query: 'سنگ' })).structuredContent.results.length, 0);
+      await exec("el('goAgents').click();el('enableAgents').click()");
+      await until("el('checkMcp').disabled");
+      assert((await tool('list_books')).isError);
+      await client.close();
+      await exec("window.luma.connect('NVIDIA',crypto.randomUUID(),'mock',false)");
+      await exec(
+        "el('tabFind').click();el('researchQuery').value='سنگ';el('researchForm').requestSubmit()",
+      );
+      await until("!el('askBar').hidden && !!el('excerpts').children.length");
+      await snap('discover');
+      await exec("el('ask').click()");
+      await until("!!el('groundedAnswer').querySelector('strong')");
+      assert.equal(calls, 5);
+      assert(await exec("!!el('excerpts').querySelector('mark')"));
+      await exec("el('groundedAnswer').querySelector('.r-citations button').click()");
+      assert(await exec("document.activeElement.classList.contains('r-hit')"));
+      await exec("el('excerpts').querySelector('button').click()");
+      await until("!el('reader').hidden&&!!CSS.highlights.get('found')?.size");
+      wc.reload();
+      await delay(1200);
+      await exec("window.el=id=>document.getElementById(id);el('openResearch').click()");
+      await until("!el('discover').hidden && el('searchSource').options.length===2");
+      await exec(
+        "el('tabSources').click();window.pdfRow=()=>[...el('sourceRows').children].find(r=>r.querySelector('strong').textContent.includes('Tidal'));pdfRow().querySelector('button').click()",
+      );
+      await until("pdfRow().querySelector('small').textContent.startsWith('آماده')");
+      await exec(
+        "el('goFind').click();el('researchQuery').value='چرا سطح آب دریا با حرکت ماه تغییر می‌کند؟';el('researchForm').requestSubmit()",
+      );
+      await until("el('excerpts').firstChild?.querySelector('strong').textContent.includes('Tidal')");
+      await exec("el('excerpts').querySelector('button').click()");
+      await until(
+        "document.querySelector('.textLayer')?.textContent.includes('moving') && !!CSS.highlights.get('found')?.size",
+      );
+      console.log(
+        'Research, persistence, multi-book retrieval, grounded Q&A, MCP stdio, grants and revocation passed.',
+      );
       assert.deepEqual(exceptions, []);
       console.log('SMOKE PASS');
       app.exit(0);
@@ -256,5 +349,5 @@ app.once('browser-window-created', (_, win) => {
     }
   });
 });
-setTimeout(() => app.exit(2), 120000);
+setTimeout(() => app.exit(2), 190000);
 require('./dist/main.js');

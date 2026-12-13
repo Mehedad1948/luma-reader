@@ -1,52 +1,5 @@
-// Track offsets while folding Persian spelling and whitespace for precise highlights.
-function normalize(text, positions) {
-  let key = '';
-  for (let i = 0; i < text.length; i++) {
-    let ch = text[i];
-    if (/[\u064b-\u065fـ]/.test(ch)) continue;
-    if (/[\s\u200c]/.test(ch)) {
-      if (!key || key.endsWith(' ')) continue;
-      ch = ' ';
-    } else if (/[يى]/.test(ch)) ch = 'ی';
-    else if (ch === 'ك') ch = 'ک';
-    else if (/[أإآ]/.test(ch)) ch = 'ا';
-    else if (/[۰-۹٠-٩]/.test(ch)) ch = String(ch.charCodeAt(0) & 15);
-    else ch = ch.toLowerCase();
-    positions?.push(i);
-    key += ch;
-  }
-  return key.trimEnd();
-}
-
-function passages(text) {
-  const pieces = [];
-  let start = 0;
-  while (start < text.length) {
-    let end = Math.min(text.length, start + 680);
-    if (end < text.length) {
-      const boundary = Math.max(
-        text.lastIndexOf('\n', end - 1),
-        text.lastIndexOf('. ', end - 1),
-        text.lastIndexOf('؟', end - 1),
-      );
-      const space = text.lastIndexOf(' ', end);
-      if (boundary > start + 290) end = boundary + 1;
-      else if (space > start + 300) end = space;
-    }
-    const passage = text.slice(start, end).trim();
-    if (passage) pieces.push({ text: passage, offset: text.indexOf(passage, start) });
-    start = end;
-  }
-  return pieces;
-}
-
-function similarity(a, b) {
-  let sum = 0;
-  for (let i = 0; i < a.length; i++) sum += a[i] * b[i];
-  return sum;
-}
-
-export function setupSearch({ $, db, current, render, textRange, fa }) {
+import { normalize, passages, similarity } from './passages.js';
+export function setupSearch({ $, db, hasIndex, current, render, textRange, fa }) {
   const input = $('bookQuery'),
     results = $('matches'),
     status = $('searchStatus'),
@@ -232,7 +185,14 @@ export function setupSearch({ $, db, current, render, textRange, fa }) {
         } else if (text.trim()) {
           const chunks = passages(text);
           const cacheKey = active.id + ':e5-v1:' + part;
-          const vectors = (await db.get('vectors', cacheKey).catch(() => null)) || [];
+          const indexed = hasIndex(active.id)
+            ? (await window.luma.index({ action: 'vectors', id: active.id, part })).value || []
+            : [];
+          const cached =
+            indexed.length === chunks.length
+              ? []
+              : (await db.get('vectors', cacheKey).catch(() => null)) || [];
+          const vectors = indexed.length >= cached.length ? indexed : cached;
           if (run !== revision) return;
           let cursor = 0;
           while (cursor < chunks.length) {
@@ -324,6 +284,17 @@ export function setupSearch({ $, db, current, render, textRange, fa }) {
   return {
     reset,
     locate,
+    async reveal(hit) {
+      const { active, source } = current();
+      const raw = await source.text(hit.section - 1);
+      if (current().active !== active) return;
+      selected = {
+        text: hit.text,
+        part: hit.section - 1,
+        start: normalize(raw.slice(0, hit.offset)).replaceAll(' ', '').length,
+      };
+      locate();
+    },
     hide() {
       if (!$('stopSearch').hidden) $('stopSearch').click();
       else stop();

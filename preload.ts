@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('luma', {
+  index: (request: unknown) => ipcRenderer.invoke('index', request),
   services: () => ipcRenderer.invoke('services'),
   signup: (id: string) => ipcRenderer.invoke('signup', id),
   connect: (id: string, key: string, model: string, remember: boolean) =>

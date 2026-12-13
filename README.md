@@ -17,6 +17,24 @@
 
 جست‌وجوی معنایی با مدل چندزبانهٔ محلی اجرا می‌شود. آماده‌سازی اولیهٔ کتاب‌های بلند زمان می‌برد. نتیجه‌های اولیه حین پردازش نمایش داده می‌شوند و با «توقف» می‌توانید جست‌وجو را متوقف کنید. بردارهای ساخته‌شده روی دستگاه ذخیره و همراه کتاب حذف می‌شوند.
 
+## پژوهش در کتابخانه
+
+۱. از نوار کناری «پژوهش» و سپس «منابع» را انتخاب کنید. کنار کتاب دلخواه «آماده‌سازی» را بزنید. لوما بردارهای سازگار قبلی را به نمایهٔ SQLite منتقل می‌کند و فقط بخش‌های باقی‌مانده را پردازش می‌کند. می‌توانید کار را متوقف و از همان‌جا ادامه دهید. پردازش هنگام بسته بودن برنامه انجام نمی‌شود.
+
+۲. در «جست‌وجو» یک منبع یا همهٔ منابع را انتخاب کنید. جست‌وجوی ترکیبی معنا و واژه را با هم می‌سنجد. مثلاً برای PDF نمونهٔ Tidal Notes بپرسید «چرا سطح آب دریا با حرکت ماه تغییر می‌کند؟». جست‌وجوی دقیق عبارت را درون هر قطعه پیدا می‌کند. نتایج معنایی بر اساس نزدیکی مرتب می‌شوند و ممکن است همه به پرسش مربوط نباشند. برای بررسی متن، «مشاهده در کتاب» را بزنید.
+
+۳. برای پاسخ مستند، قطعه‌های دلخواه را تیک بزنید. سه نتیجهٔ اول از قبل انتخاب می‌شوند. فقط با زدن «دریافت پاسخ» پرسش، قطعه‌های انتخابی و مشخصات منبع به سرویس نمایش‌داده‌شده فرستاده می‌شود. درستی نقل‌قول‌ها و ارجاع‌های مدل را با متن اصلی بسنجید. جست‌وجو و MCP نیازی به کلید ندارند.
+
+## اتصال ایجنت‌ها با MCP
+
+- در «منابع»، برای هر کتاب «اجازه به ایجنت‌ها» را فعال کنید. اشتراک هایلایت‌ها و خلاصه‌های کامل اختیاری و جداگانه است. در «اتصال به ایجنت» دسترسی محلی را روشن کنید و «آزمایش اتصال» را بزنید. این آزمایش با یک کلاینت مستقل، ارتباط و جست‌وجوی معنایی را می‌سنجد.
+- برنامهٔ مقصد را انتخاب و تنظیمات تولیدشده را طبق راهنمای روی صفحه در [Codex](https://developers.openai.com/codex/mcp/)، [Claude Code](https://code.claude.com/docs/en/mcp) یا [Antigravity](https://antigravity.google/docs/mcp/) وارد کنید. اگر مسیر نصب عوض شد، تنظیمات را دوباره کپی کنید. این تنظیمات مسیرهای شخصی دستگاه را دارند و نباید در مخزن عمومی قرار بگیرند.
+- در ایجنت از لوما بخواهید کتاب‌ها را فهرست کند و پاسخ را با ذکر فصل یا صفحه و نقل‌قول کوتاه بدهد. ایجنت می‌تواند هنگام بسته بودن لوما هم از نمایهٔ موجود استفاده کند. اگر دسترسی را خاموش کنید، درخواست‌های بعدی از طریق سرور مسدود می‌شوند. داده‌های قبلاً دریافت‌شده نزد ایجنت ممکن است باقی بمانند.
+- سرور محلی فقط از طریق stdio و فقط برای خواندن کار می‌کند. پورتی باز نمی‌کند. مجوزها برای همهٔ اتصال‌های لوما مشترک‌اند. این مرز دسترسی صرفاً برای ابزارهای MCP لوماست. برنامه‌های دارای دسترسی به فایل‌های حساب کاربر ممکن است مستقیماً نمایهٔ محلی رمزگذاری‌نشده را بخوانند. ایجنت‌های ابری ممکن است بخش‌های بازیابی‌شده را به سرویس خود بفرستند.
+- «حذف نمایه» دسترسی و نمایهٔ پژوهش یک کتاب را حذف می‌کند. کتاب، هایلایت‌ها و خلاصه‌هایش در خود لوما می‌مانند. SQLite می‌تواند فضای آزادشده را برای نمایه‌های بعدی نگه دارد.
+
+The server exposes `list_books`, `get_chapters`, `search_books`, `search_chapter`, `search_exact`, `get_passage`, `get_citation`, `get_highlights` and `get_summaries`. Page, section and passage numbers are one-based. EPUB locations use spine sections. Keep passage IDs from results for verification. The local index is stored in `research-e5-v1.sqlite` under the application profile. Background indexing checkpoints each batch and resumes on startup.
+
 ## دستیار
 
 در «اتصال هوش مصنوعی» سرویس را انتخاب و کلید شخصی خود را وارد کنید. برای استفادهٔ موقت، یادآوری کلید را خاموش کنید. آزمایش اتصال یک پیام کوتاه به همان سرویس می‌فرستد. درخواست‌ها ممکن است هزینه داشته باشند. دکمهٔ «خلاصهٔ این فصل» در نوار مطالعه، خلاصهٔ ذخیره‌شده را باز می‌کند. اگر خلاصه‌ای موجود نباشد و سرویس متصل باشد، متن فصل جاری برای خلاصه‌سازی به همان سرویس فرستاده می‌شود. دکمهٔ «ترجمه» امکان انتخاب بخش یا صفحه را می‌دهد. سرویس‌ها شامل NVIDIA، Gemini، DeepSeek و OpenAI هستند. امکان تغییر نام مدل در تنظیمات وجود دارد.
@@ -42,4 +60,4 @@ The smoke test opens a temporary Electron profile, exercises both formats and si
 
 Electron Forge writes native packages under `out/make`. GitHub Actions can build Windows x64, Apple Silicon and Intel macOS artifacts manually or on a version tag. Configure signing and macOS notarization for a public release. The default builds are unsigned.
 
-The original source, artwork and sample books are MIT licensed. Third-party notices are collected in `dist/NOTICES.txt` at build time. Imported books belong to the user’s local profile.
+The original source, artwork and sample books are MIT licensed. Third-party notices are collected in `dist/NOTICES.txt` and `dist/MCP-NOTICES.txt` at build time. Imported books belong to the user’s local profile.
