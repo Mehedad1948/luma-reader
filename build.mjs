@@ -38,6 +38,12 @@ const mit = await readFile('LICENSE', 'utf8');
 licenses +=
   'ONNX Runtime Web and Common\n' + mit.replace('2026 Luma contributors', 'Microsoft Corporation') + '\n\n';
 for (const name of [
+  'markdown-it',
+  'entities',
+  'mdurl',
+  'punycode.js',
+  'uc.micro',
+  'linkify-it',
   '@huggingface/tokenizers',
   'pdfjs-dist',
   'lucide',

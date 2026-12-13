@@ -932,3 +932,177 @@ footer {
     font-size: 13px;
   }
 }
+#sidebar header button {
+  padding-inline: 6px;
+}
+#summariesPane {
+  padding: 12px;
+  overflow: auto;
+  min-height: 0;
+}
+#summariesPane button {
+  display: grid;
+  gap: 6px;
+  padding: 13px;
+  width: 100%;
+  text-align: start;
+  justify-content: stretch;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+#summariesPane strong {
+  line-height: 1.55;
+}
+#summariesPane small {
+  font-weight: 450;
+  color: var(--muted);
+}
+#summariesPane .hint {
+  padding: 12px;
+}
+#assistant.summary {
+  width: min(780px, 92vw);
+  background: var(--bg);
+  max-height: 90dvh;
+}
+#assistant.summary[open] {
+  display: flex;
+  flex-direction: column;
+}
+#assistant.summary header {
+  background: var(--bg);
+  flex: none;
+  gap: 4px;
+  padding: 10px 18px;
+}
+#assistant.summary header h2 {
+  color: var(--accent);
+  margin-inline-end: auto;
+}
+#assistant.summary header button {
+  font-size: 14px;
+  color: var(--muted);
+}
+#assistant.summary section {
+  padding: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+#assistant.summary section > .row {
+  padding: 12px 24px;
+  flex-shrink: 0;
+}
+#assistant.summary #notice {
+  padding: 0 24px 12px;
+}
+#assistant.summary :is(#actions, #editActions) {
+  border-top: 1px solid var(--line);
+  justify-content: flex-start;
+  background: var(--card);
+  gap: 8px;
+}
+#assistant.summary #actions button {
+  font-size: 14px;
+}
+#assistant.summary #generate {
+  order: 1;
+  margin-inline-start: auto;
+}
+#assistant.summary #generate:not(.primary) {
+  color: var(--muted);
+}
+#assistant.summary #export {
+  margin-inline-end: 0;
+}
+#readingSummary {
+  overflow: auto;
+  overscroll-behavior: contain;
+  user-select: text;
+  padding: 26px clamp(28px, 4.2vw, 56px) 28px;
+  min-height: 0;
+  outline-offset: -3px;
+}
+#summaryTitle {
+  font-size: 1.25em;
+  line-height: 1.6;
+  color: var(--muted);
+  font-weight: 650;
+}
+#summaryTitle:dir(ltr) {
+  font-family: Georgia, serif;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+#summaryContent {
+  font-size: clamp(18px, var(--size, 20px), 28px);
+  line-height: 2.06;
+  overflow-wrap: anywhere;
+}
+#summaryContent :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--accent);
+  font-size: 1.12em;
+  margin: 1.15em 0 0.4em;
+  line-height: 1.65;
+}
+#summaryContent p {
+  margin-block: 0.85em;
+}
+#summaryContent :is(ul, ol) {
+  padding-inline-start: 1.45em;
+  margin: 0.4em 0;
+}
+#summaryContent li {
+  margin-block: 0.32em;
+}
+#summaryContent li::marker {
+  color: var(--accent);
+}
+#summaryContent strong {
+  font-weight: 800;
+}
+#summaryContent blockquote {
+  margin: 1em 0;
+  padding: 1px 18px;
+  background: var(--tint);
+  border-inline-start: 3px solid var(--accent);
+}
+#summaryContent :is(td, th) {
+  border: 1px solid var(--line);
+  padding: 0.35em;
+}
+#summaryContent :last-child {
+  margin-bottom: 0;
+}
+#assistant.summary #job {
+  padding: 6px 24px 9px;
+  color: var(--muted);
+  font-size: 13px;
+}
+#assistant.summary #job:empty {
+  display: none;
+}
+#assistant.summary #answer {
+  min-height: 0;
+  height: 52vh;
+  padding: 24px 36px;
+  border-radius: 0;
+  resize: none;
+  font-size: 18px;
+  line-height: 2;
+  user-select: text;
+}
+#assistant.summary #answer:focus {
+  outline-offset: -3px;
+}
+@media (max-width: 980px) {
+  #sidebar header {
+    padding: 7px;
+    gap: 1px;
+  }
+  #sidebar header button {
+    font-size: 13px;
+  }
+}

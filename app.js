@@ -1,6 +1,7 @@
 import { openDB } from 'idb';
 import {
   createIcons,
+  Pencil,
   Languages,
   createElement,
   Library,
@@ -37,6 +38,7 @@ import { setupAI } from './assistant.js';
 const $ = (id) => document.getElementById(id);
 const fa = (n) => n.toLocaleString('fa');
 const icons = {
+  Pencil,
   Languages,
   Library,
   BookOpen,
@@ -119,7 +121,13 @@ const searchKey = (str) =>
 function save(book) {
   return db.put('books', book, book.id).catch(() => notify('ذخیرهٔ تغییرات ممکن نشد.'));
 }
-setupAI($, db, notify, () => ({ active, source }));
+const assistant = setupAI(
+  $,
+  db,
+  notify,
+  () => ({ active, source }),
+  () => setPane('summaries'),
+);
 document.documentElement.classList.toggle('dark', localStorage.theme === 'dark');
 document.querySelectorAll('.theme').forEach(
   (el) =>
@@ -272,7 +280,7 @@ function options(book) {
         node(
           'p',
           'hint',
-          'نسخهٔ داخل کتابخانه، نشانک‌ها و پیش‌نویس‌ها حذف می‌شوند. فایل اصلی در جای خود می‌ماند.',
+          'نسخهٔ داخل کتابخانه، نشانک‌ها، هایلایت‌ها، خلاصه‌ها و پیش‌نویس‌ها حذف می‌شوند. فایل اصلی در جای خود می‌ماند.',
         ),
         button('انصراف', () => $('panel').close()),
         button(
@@ -503,6 +511,7 @@ $('back').onclick = () => {
   search.reset();
   setPane(null, false);
   $('chapters').replaceChildren();
+  $('summariesPane').replaceChildren();
   stopSpeech();
   source.dispose();
   source = active = null;
@@ -576,18 +585,20 @@ function setPane(next, resize = true) {
   }
   pane = next;
   $('sidebar').hidden = !next;
-  $('sections').hidden = next === 'find';
+  $('sections').hidden = next === 'find' || next === 'summaries';
+  $('summariesPane').hidden = next !== 'summaries';
   $('findPane').hidden = next !== 'find';
   for (const [id, type] of Object.entries({
     chaptersTab: 'chapters',
     marksTab: 'marks',
     findTab: 'find',
+    summariesTab: 'summaries',
   })) {
     $(id).classList.toggle('selected', type === next);
     $(id).setAttribute('aria-pressed', String(type === next));
   }
   for (const [id, on] of [
-    ['toc', next === 'chapters' || next === 'marks'],
+    ['toc', next === 'chapters' || next === 'marks' || next === 'summaries'],
     ['searchBook', next === 'find'],
   ]) {
     $(id).classList.toggle('selected', on);
@@ -599,6 +610,7 @@ function setPane(next, resize = true) {
     else view.scrollTop = active.offset * (view.scrollHeight - view.clientHeight);
   }
   if (next === 'find') search.open();
+  else if (next === 'summaries') assistant.listSummaries();
   else if (next) {
     $('filterSections').value = '';
     drawChapters();
@@ -608,8 +620,9 @@ $('filterSections').oninput = drawChapters;
 $('hideSidebar').onclick = () => setPane(null);
 $('chaptersTab').onclick = () => setPane('chapters');
 $('marksTab').onclick = () => setPane('marks');
+$('summariesTab').onclick = () => setPane('summaries');
 $('findTab').onclick = () => setPane('find');
-$('toc').onclick = () => setPane(pane === 'marks' || pane === 'chapters' ? null : 'chapters');
+$('toc').onclick = () => setPane(pane && pane !== 'find' ? null : 'chapters');
 $('searchBook').onclick = () => setPane(pane === 'find' ? null : 'find');
 $('smaller').onclick = $('larger').onclick = (e) => {
   storePosition();

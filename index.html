@@ -101,6 +101,7 @@
           <header>
             <button id="chaptersTab">فهرست</button>
             <button id="marksTab">نشانک‌ها</button>
+            <button id="summariesTab">خلاصه‌ها</button>
             <button id="findTab">جست‌وجو</button>
             <button id="hideSidebar" title="بستن نوار کناری"><i data-icon="X"></i></button>
           </header>
@@ -114,6 +115,7 @@
             />
             <nav id="chapters" aria-label="فهرست کتاب"></nav>
           </div>
+          <nav id="summariesPane" hidden aria-label="خلاصه‌های این کتاب"></nav>
           <section id="findPane" hidden>
             <div class="modes">
               <button id="exact" aria-pressed="true">عبارت دقیق</button>
@@ -192,32 +194,49 @@
         </div>
       </form>
     </dialog>
-    <dialog id="assistant">
+    <dialog id="assistant" aria-labelledby="assistantTitle">
       <header>
-        <h2>دستیار مطالعه</h2>
+        <h2 id="assistantTitle">دستیار مطالعه</h2>
+        <button id="openSummaries" hidden><i data-icon="Library"></i>خلاصه‌های کتاب</button>
+        <button
+          id="summaryOptions"
+          hidden
+          title="تنظیمات خلاصه"
+          aria-controls="providerRow"
+          aria-expanded="false"
+        >
+          <i data-icon="Settings"></i>
+        </button>
         <button class="close" title="بستن"><i data-icon="X"></i></button>
       </header>
       <section>
-        <div class="row">
+        <div class="row" id="providerRow">
           <select class="providers" id="engine" aria-label="سرویس"></select
           ><button id="configure"><i data-icon="Settings"></i>مدیریت کلید</button>
         </div>
-        <div class="row">
-          <select id="part" aria-label="بخش ترجمه"></select>
-          <strong id="summaryTitle" dir="auto"></strong>
-        </div>
+        <select id="part" aria-label="بخش ترجمه"></select>
         <p class="hint" id="notice"></p>
+        <div id="readingSummary" tabindex="0" hidden>
+          <h1 id="summaryTitle" dir="auto"></h1>
+          <article id="summaryContent" aria-label="متن خلاصه"></article>
+        </div>
         <textarea
+          aria-label="ویرایش متن"
           id="answer"
           dir="auto"
           placeholder="نتیجهٔ قابل ویرایش اینجا نمایش داده می‌شود."
         ></textarea>
-        <div class="row">
+        <div id="job" role="status"></div>
+        <div class="row" id="actions">
+          <button id="editSummary" hidden class="tint"><i data-icon="Pencil"></i>ویرایش</button>
           <button id="generate" class="primary">شروع</button
           ><button id="copy"><i data-icon="Copy"></i>کپی</button
-          ><button id="export"><i data-icon="Download"></i>ذخیرهٔ متن</button>
+          ><button id="export"><i data-icon="Download"></i>خروجی متن</button>
         </div>
-        <div id="job" role="status"></div>
+        <div class="row" id="editActions" hidden>
+          <button id="saveSummary" class="primary">ذخیرهٔ تغییرات</button>
+          <button id="cancelEdit">انصراف</button>
+        </div>
       </section>
     </dialog>
     <div id="drop" hidden>برای افزودن به کتابخانه رها کنید</div>

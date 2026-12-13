@@ -46,7 +46,7 @@ const instructions = new Map([
   ['test', 'Reply with OK.'],
   [
     'summary',
-    'Summarize the following book excerpt in clear Persian. Preserve names, qualifications and key ideas. Be concise.',
+    'Summarize the following book excerpt in clear Persian. Preserve names, qualifications and key ideas. Write in fluent Persian. Use brief descriptive headings and short paragraphs. Use lists only when helpful. Do not mix in other languages except for necessary proper names or quotations. Be concise.',
   ],
   [
     'translate',
