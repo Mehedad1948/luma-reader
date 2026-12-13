@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' blob: data:; img-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' blob: data:"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>لوما</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <div id="library">
+      <aside id="rail">
+        <div class="brand"><img src="icon.png" alt="" />لوما</div>
+        <nav id="categories">
+          <button data-filter="all" class="selected"><i data-icon="Library"></i>همهٔ کتاب‌ها</button>
+          <button data-filter="reading"><i data-icon="BookOpen"></i>در حال مطالعه</button>
+          <button data-filter="star"><i data-icon="Heart"></i>علاقه‌مندی‌ها</button>
+          <button data-filter="finished"><i data-icon="CircleCheck"></i>تمام‌شده‌ها</button>
+          <hr />
+          <button data-filter="EPUB"><i data-icon="Book"></i>EPUB</button>
+          <button data-filter="PDF"><i data-icon="FileText"></i>PDF</button>
+        </nav>
+        <div class="bottom">
+          <button id="manage"><i data-icon="Sparkles"></i>اتصال هوش مصنوعی</button>
+          <button class="theme"><i data-icon="Moon"></i>تغییر پوسته</button>
+        </div>
+      </aside>
+      <main>
+        <header class="top">
+          <label class="find"
+            ><i data-icon="Search"></i
+            ><input
+              id="query"
+              type="search"
+              dir="auto"
+              placeholder="جست‌وجوی عنوان یا نویسنده…"
+              aria-label="جست‌وجوی کتابخانه"
+            /><kbd>Ctrl K</kbd></label
+          >
+          <button class="primary" id="add"><i data-icon="Plus"></i>افزودن کتاب</button>
+          <input hidden type="file" id="files" accept=".epub,.pdf" multiple />
+        </header>
+        <div id="scroll">
+          <section id="hero" hidden>
+            <div class="eyebrow"><i data-icon="BookOpen"></i><span></span></div>
+            <h1 dir="auto"></h1>
+            <p></p>
+            <button id="resume"></button>
+          </section>
+          <div class="shelf-heading">
+            <h2 id="heading">کتابخانهٔ من</h2>
+            <span id="count"></span>
+            <select id="sort" aria-label="ترتیب کتاب‌ها">
+              <option value="recent">آخرین مطالعه</option>
+              <option value="added">تازه‌ترین‌ها</option>
+              <option value="title">نام کتاب</option>
+            </select>
+            <div class="toggle">
+              <button id="grid" title="نمای جلدها"><i data-icon="LayoutGrid"></i></button>
+              <button id="list" title="نمای فهرست"><i data-icon="List"></i></button>
+            </div>
+          </div>
+          <div id="shelf"></div>
+          <div id="empty" hidden>
+            <i data-icon="Library"></i>
+            <h3></h3>
+            <button></button>
+          </div>
+        </div>
+      </main>
+    </div>
+    <div id="reader" hidden>
+      <header class="tools">
+        <button id="back"><i data-icon="ArrowRight"></i>کتابخانه</button>
+        <button id="toc" title="فهرست"><i data-icon="List"></i></button>
+        <strong id="booktitle" dir="auto"></strong>
+        <button id="searchBook" title="جست‌وجو در کتاب"><i data-icon="Search"></i></button>
+        <button id="mark" title="نشانک"><i data-icon="Bookmark"></i></button>
+        <button id="highlight" title="هایلایت متن انتخاب‌شده یا مرور هایلایت‌ها">
+          <i data-icon="Highlighter"></i>
+        </button>
+        <button id="speak" title="خوانش صوتی با صدای دستگاه"><i data-icon="Volume2"></i></button>
+        <button id="smaller" title="کوچک‌تر"><i data-icon="Minus"></i></button>
+        <button id="larger" title="بزرگ‌تر"><i data-icon="Plus"></i></button>
+        <button class="theme" title="تغییر پوسته"><i data-icon="Moon"></i></button>
+        <button id="ai" class="tint"><i data-icon="Sparkles"></i>دستیار</button>
+      </header>
+      <div id="viewport" tabindex="0"><div id="page"></div></div>
+      <footer>
+        <button id="prev" title="قبلی"><i data-icon="ChevronRight"></i>قبلی</button>
+        <span id="where"></span
+        ><input id="seek" type="range" min="1" value="1" aria-label="موقعیت در کتاب" />
+        <button id="next">بعدی<i data-icon="ChevronLeft"></i></button>
+      </footer>
+    </div>
+    <dialog id="panel">
+      <header>
+        <h2></h2>
+        <button class="close" title="بستن"><i data-icon="X"></i></button>
+      </header>
+      <div id="inside"></div>
+    </dialog>
+    <dialog id="settings">
+      <header>
+        <h2>اتصال هوش مصنوعی</h2>
+        <button class="close" title="بستن"><i data-icon="X"></i></button>
+      </header>
+      <form id="account">
+        <label>سرویس<select class="providers" id="provider"></select></label>
+        <div class="row">
+          <span id="connection"></span><button type="button" class="link" id="getKey">دریافت کلید ↗</button>
+        </div>
+        <label
+          >کلید شخصی API<input
+            type="password"
+            dir="ltr"
+            id="secret"
+            autocomplete="off"
+            required
+            placeholder="کلید را اینجا بچسبانید"
+        /></label>
+        <details>
+          <summary>تنظیم مدل</summary>
+          <input id="model" dir="ltr" aria-label="نام مدل" />
+        </details>
+        <label class="check"
+          ><input type="checkbox" id="remember" checked />یادآوری امن روی این دستگاه</label
+        >
+        <span class="hint"
+          >آزمایش اتصال یک پیام کوتاه به سرویس انتخابی می‌فرستد و ممکن است از اعتبارتان کم کند.</span
+        >
+        <div class="row">
+          <button id="connect" class="primary">آزمایش و اتصال</button
+          ><button type="button" class="danger" id="forget">حذف کلید از دستگاه</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="assistant">
+      <header>
+        <h2>دستیار مطالعه</h2>
+        <button class="close" title="بستن"><i data-icon="X"></i></button>
+      </header>
+      <section>
+        <div class="row">
+          <select class="providers" id="engine" aria-label="سرویس"></select
+          ><button id="configure"><i data-icon="Settings"></i>مدیریت کلید</button>
+        </div>
+        <div class="row">
+          <select id="task" aria-label="کار">
+            <option value="summary">خلاصهٔ فارسی</option>
+            <option value="translate">ترجمه به فارسی</option></select
+          ><select id="part" aria-label="بخش کتاب"></select>
+        </div>
+        <p class="hint" id="notice"></p>
+        <textarea
+          id="answer"
+          dir="auto"
+          placeholder="نتیجهٔ قابل ویرایش اینجا نمایش داده می‌شود."
+        ></textarea>
+        <div class="row">
+          <button id="generate" class="primary">شروع</button
+          ><button id="copy"><i data-icon="Copy"></i>کپی</button
+          ><button id="export"><i data-icon="Download"></i>ذخیرهٔ متن</button>
+        </div>
+        <div id="job" role="status"></div>
+      </section>
+    </dialog>
+    <div id="drop" hidden>برای افزودن به کتابخانه رها کنید</div>
+    <div popover="manual" id="toast" role="status"></div>
+  </body>
+</html>
