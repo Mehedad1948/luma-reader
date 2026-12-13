@@ -1,3 +1,5 @@
+import { setupHighlights } from './highlights.js';
+import { setupReading } from './reading.js';
 import { setupBilingual } from './bilingual.js';
 import { setupResearch } from './research.js';
 import { openDB } from 'idb';
@@ -8,6 +10,8 @@ import {
   ExternalLink,
   RefreshCw,
   ScanText,
+  SlidersHorizontal,
+  ArrowLeftRight,
   Cable,
   Pencil,
   Languages,
@@ -46,6 +50,8 @@ import { setupAI } from './assistant.js';
 const $ = (id) => document.getElementById(id);
 const fa = (n) => n.toLocaleString('fa');
 const icons = {
+  SlidersHorizontal,
+  ArrowLeftRight,
   Eye,
   EyeOff,
   ExternalLink,
@@ -437,6 +443,17 @@ function draw() {
 }
 
 const view = $('viewport');
+const reading = setupReading({ $, current: () => active, render, fa });
+const highlights = setupHighlights({
+  $,
+  node,
+  button,
+  panel,
+  notify,
+  current: () => ({ source, active }),
+  update: (book) => save(book).then(() => research.sync(book.id, 'highlights')),
+  openPart: (part, translated) => (translated ? bilingual.switchTo('fa', part) : render(part, 0, '', true)),
+});
 let positionTimer;
 function storePosition() {
   clearTimeout(positionTimer);
@@ -456,7 +473,6 @@ async function read(book, hit) {
     source = await openDocument(await db.get('files', book.id), book.format);
     book.opened = Date.now();
     $('booktitle').textContent = book.title;
-    $('seek').max = book.count;
     const pdf = book.format === 'PDF';
     $('summary').querySelector('span').textContent = pdf ? 'خلاصهٔ این صفحه' : 'خلاصهٔ این فصل';
     $('scope').options[1].textContent = pdf ? 'فصل یا صفحهٔ فعلی' : 'این فصل';
@@ -482,13 +498,16 @@ async function render(index, offset = 0, fragment = '', originalOnly = false) {
   const id = ++renderId;
   rendering = true;
   stopSpeech();
+  highlights.reset();
   CSS.highlights.clear();
   $('page').textContent = '…';
   const moved = active.position !== index;
   active.position = index;
+  reading.begin();
   if (source.chapter) {
     source.chapter(index).then((range) => {
       if (id !== renderId) return;
+      reading.chapter(range);
       const isChapter = range.end - range.start > 1;
       $('summary').querySelector('span').textContent = isChapter ? 'خلاصهٔ این فصل' : 'خلاصهٔ این صفحه';
       $('scope').options[1].textContent = isChapter ? 'این فصل' : 'این صفحه';
@@ -499,9 +518,6 @@ async function render(index, offset = 0, fragment = '', originalOnly = false) {
     search.partChanged();
   }
   active.offset = offset;
-  $('seek').value = index + 1;
-  $('where').textContent =
-    (active.format === 'PDF' ? 'صفحهٔ ' : 'بخش ') + fa(index + 1) + ' از ' + fa(active.count);
   $('prev').disabled = index === 0;
   $('next').disabled = index === active.count - 1 && active.finished;
   $('next').firstChild.textContent = index === active.count - 1 ? 'پایان' : 'بعدی';
@@ -519,7 +535,7 @@ async function render(index, offset = 0, fragment = '', originalOnly = false) {
       ...Array.from(page.querySelectorAll('img'), (img) => img.decode()),
     ]);
     if (id !== renderId) return;
-    if (translated.language === 'source') paintNotes();
+    highlights.paint();
     view.scrollTop = offset * (view.scrollHeight - view.clientHeight);
     view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
     if (fragment)
@@ -533,6 +549,7 @@ async function render(index, offset = 0, fragment = '', originalOnly = false) {
   } finally {
     if (id === renderId) {
       rendering = false;
+      reading.refresh();
       storePosition();
     }
   }
@@ -540,6 +557,7 @@ async function render(index, offset = 0, fragment = '', originalOnly = false) {
 $('back').onclick = () => {
   storePosition();
   ++renderId;
+  highlights.reset();
   search.reset();
   setPane(null, false);
   $('chapters').replaceChildren();
@@ -554,7 +572,7 @@ $('back').onclick = () => {
 };
 $('page').onclick = (e) => {
   const link = e.target.closest('[data-target]');
-  if (link) render(Number(link.dataset.target), 0, link.dataset.fragment);
+  if (link && getSelection().isCollapsed) render(Number(link.dataset.target), 0, link.dataset.fragment);
 };
 $('page').onkeydown = (e) => {
   if (e.key === 'Enter' && e.target.dataset.target) e.target.click();
@@ -566,7 +584,6 @@ $('next').onclick = () => {
   save(active);
   $('back').click();
 };
-$('seek').onchange = () => render(Number($('seek').value) - 1);
 $('mark').onclick = () => {
   const i = active.position;
   if (active.marks.includes(i)) active.marks = active.marks.filter((n) => n !== i);
@@ -721,75 +738,6 @@ function textRange(start, end) {
     at = next;
   }
 }
-function paintNotes() {
-  const ranges = (active.notes || [])
-    .filter((n) => n.part === active.position)
-    .map((n) => textRange(n.start, n.end))
-    .filter(Boolean);
-  CSS.highlights.set('notes', new Highlight(...ranges));
-}
-$('highlight').onmousedown = (e) => e.preventDefault();
-$('highlight').onclick = () => {
-  const selection = window.getSelection();
-  const notes = (active.notes ??= []);
-  if (
-    selection.rangeCount &&
-    selection.toString().trim() &&
-    $('page').contains(selection.getRangeAt(0).commonAncestorContainer)
-  ) {
-    const selected = selection.getRangeAt(0);
-    const before = document.createRange();
-    before.selectNodeContents($('page'));
-    before.setEnd(selected.startContainer, selected.startOffset);
-    const start = before.toString().length;
-    const text = selected.toString();
-    const end = start + text.length;
-    if (!notes.some((n) => n.part === active.position && n.start === start && n.end === end)) {
-      notes.push({ start, end, text, part: active.position });
-      const updated = active;
-      save(updated).then(() => research.sync(updated.id, 'highlights'));
-    }
-    selection.removeAllRanges();
-    paintNotes();
-    return;
-  }
-  const hint = node('p', 'hint', 'برای افزودن هایلایت، متن را انتخاب کنید و دکمهٔ ماژیک را بزنید.');
-  const rows = notes.map((note) => {
-    const row = node('div', 'row');
-    const go = button(
-      source.labels[note.part],
-      async () => {
-        $('panel').close();
-        await render(note.part);
-        const range = textRange(note.start, note.end);
-        if (range)
-          view.scrollTop += range.getBoundingClientRect().top - view.getBoundingClientRect().top - 80;
-      },
-      null,
-      'result',
-    );
-    const excerpt = node('small', '', note.text.slice(0, 170));
-    excerpt.dir = 'auto';
-    go.append(excerpt);
-    row.append(
-      go,
-      button(
-        'حذف هایلایت',
-        () => {
-          active.notes = active.notes.filter((n) => n !== note);
-          row.remove();
-          const updated = active;
-          save(updated).then(() => research.sync(updated.id, 'highlights'));
-          paintNotes();
-        },
-        Trash2,
-        'danger',
-      ),
-    );
-    return row;
-  });
-  panel('هایلایت‌ها', hint, ...rows);
-};
 document.onkeydown = (e) => {
   if (document.querySelector('dialog[open]')) return;
   if (!$('settings').hidden) {
@@ -815,6 +763,13 @@ document.onkeydown = (e) => {
       $('add').click();
     }
     return;
+  }
+  if (active && e.key === 'Escape') {
+    if ($('readingOptions').matches(':popover-open')) return;
+    if (highlights.dismiss()) {
+      e.preventDefault();
+      return;
+    }
   }
   if (active && pane && e.key === 'Escape') {
     e.preventDefault();

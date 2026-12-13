@@ -86,6 +86,40 @@ app.once('browser-window-created', (_, win) => {
       await exec("el('next').click(); el('mark').click()");
       await until("document.querySelector('#page article h1')?.textContent.includes('سنگ')");
       await snap('epub');
+      await exec(`window.selectPiece=(target,n=21)=>{
+        const text=document.querySelector(target).firstChild;
+        const r=new Range();r.setStart(text,0);r.setEnd(text,Math.min(text.length,n));
+        getSelection().removeAllRanges();getSelection().addRange(r);
+      };
+      window.hoverInk=key=>{
+        const rect=[...CSS.highlights.get(key)][0].getClientRects()[0];
+        el('viewport').dispatchEvent(new PointerEvent('pointermove',{clientX:rect.left+rect.width/2,clientY:rect.top+rect.height/2}));
+        return !el('selectionBar').hidden;
+      };
+      window.ink=key=>el('selectionBar').querySelector('[data-color='+key+']').click();
+      Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.copied=t}}, configurable:true});
+      selectPiece('#page article p')`);
+      await until("!el('selectionBar').hidden");
+      await snap('palette');
+      const selectedText = await exec('getSelection().toString()');
+      await exec("ink('mint')");
+      await delay(120);
+      assert(await exec("hoverInk('mint')"), 'hover should show toolbar');
+      await snap('hover');
+      await exec("ink('rose')");
+      assert(await exec("!CSS.highlights.has('mint')&&hoverInk('rose')"));
+      await exec("el('selectionBar').querySelector('.copyText').click()");
+      assert.equal(await exec('window.copied'), selectedText);
+      await exec("hoverInk('rose');el('selectionBar').querySelector('.eraseNote').click()");
+      assert(await exec("!CSS.highlights.has('rose')"));
+      await exec(
+        "el('readingButton').click(); el('columnWidth').value=580;el('columnWidth').dispatchEvent(new Event('input'))",
+      );
+      assert.equal(await exec("document.querySelector('#page article').offsetWidth"), 580);
+      await snap('column');
+      await exec("el('widthDefault').click();el('readingOptions').hidePopover();el('toast').hidePopover()");
+      assert.equal(await exec('localStorage.columnWidth'), '780');
+      console.log('Selection, hover, change color, copy, delete and reader width passed.');
       await exec(
         "getSelection().selectAllChildren(document.querySelector('#page article p'));el('highlight').click()",
       );
@@ -112,6 +146,18 @@ app.once('browser-window-created', (_, win) => {
       await exec("document.querySelector('p .tr-action').click()");
       await until("!!document.querySelector('p .tr-original:not([hidden])')");
       await snap('translated');
+      await exec("selectPiece('#page p .tr-line',8)");
+      await until("!el('selectionBar').hidden");
+      await exec("ink('sky')");
+      await exec("el('languageMode').value='both';el('languageMode').dispatchEvent(new Event('change'))");
+      await until(
+        "CSS.highlights.get('sky')?.size===1 && !!document.querySelector('p .tr-original:not([hidden])')",
+      );
+      assert(await exec("CSS.highlights.has('notes')"));
+      await exec("el('languageMode').value='fa';el('languageMode').dispatchEvent(new Event('change'))");
+      await until(
+        "CSS.highlights.get('sky')?.size===1 && !!document.querySelector('p .tr-original[hidden]')",
+      );
       await exec(
         "document.querySelector('p .tr-actions button:last-child').click(); el('trInput').value='ویرایش دستی';el('saveUnit').click()",
       );
@@ -161,6 +207,14 @@ app.once('browser-window-created', (_, win) => {
       );
       await until("!!document.querySelector('.pdf canvas')");
       await snap('pdf');
+      await exec("selectPiece('.textLayer span')");
+      await until("!el('selectionBar').hidden");
+      await exec("ink('lilac')");
+      await delay(120);
+      assert(await exec("hoverInk('lilac')"));
+      await snap('pdf-ink');
+      await exec("el('selectionBar').querySelector('.eraseNote').click()");
+      assert(await exec("!CSS.highlights.has('lilac')"));
       await exec("el('toc').click();el('summariesTab').click()");
       await until("!!el('summariesPane').querySelector('.hint')");
       await exec("el('hideSidebar').click()");
@@ -269,6 +323,24 @@ app.once('browser-window-created', (_, win) => {
           await exec("document.querySelector('p .tr-action[aria-expanded]').click()");
           await until("!!document.querySelector('p .tr-original:not([hidden])')");
           await snap('introduction-fa');
+          await exec(
+            "el('seek').value=45000;el('seek').dispatchEvent(new Event('input'));el('seek').dispatchEvent(new Event('change'))",
+          );
+          assert(
+            await exec("el('viewport').scrollTop>1000&&el('partProgress').textContent.includes('۴۵')"),
+          );
+          await exec("el('where').click()");
+          assert(await exec("el('where').dataset.scale==='book'&&el('seek').value<45000"));
+          await exec("el('where').click();el('viewport').scrollTop=0");
+          await until("el('seek').value==='0'");
+          await delay(150);
+          await exec("el('toast').hidePopover();selectPiece('#page p .tr-line',27)");
+          await until("!el('selectionBar').hidden");
+          await exec("ink('mint')");
+          await delay(150);
+          assert(await exec("hoverInk('mint')"));
+          await snap('persian-highlight');
+          await exec("el('selectionBar').querySelector('.eraseNote').click()");
           await exec(
             "el('languageMode').value='source';el('languageMode').dispatchEvent(new Event('change'))",
           );
@@ -467,7 +539,7 @@ app.once('browser-window-created', (_, win) => {
       await until("!!document.querySelector('#page article')");
       await exec("el('languageMode').value='fa';el('languageMode').dispatchEvent(new Event('change'))");
       await until("!!document.querySelector('#page article .tr-line')");
-      await exec("el('seek').value=1;el('seek').dispatchEvent(new Event('change'))");
+      await exec("el('where').click();el('seek').value=0;el('seek').dispatchEvent(new Event('change'))");
       await until("document.querySelector('h1 .tr-line')?.textContent==='ترجمهٔ ایجنت'");
       await exec("el('ai').click()");
       await until(

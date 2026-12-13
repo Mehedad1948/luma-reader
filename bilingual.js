@@ -73,6 +73,7 @@ export function setupBilingual({ $, node, current, render, notify, fa }) {
           row.translation || row.source,
         );
         line.dir = row.translation ? 'rtl' : 'auto';
+        line.dataset.unit = row.unitId;
         translated.append(line, ' ');
         const label =
           (row.translation ? 'ویرایش' : 'افزودن ترجمه') + (rows.length > 1 ? ' ' + fa(row.number) : '');
@@ -139,11 +140,6 @@ export function setupBilingual({ $, node, current, render, notify, fa }) {
     $('trCount').hidden = !rows.length;
     $('trCount').textContent = fa(count) + ' از ' + fa(rows.length) + ' ترجمه';
     $('trCount').title = 'ترجمهٔ بخش فعلی';
-    $('highlight').disabled = language !== 'source';
-    $('highlight').title =
-      language === 'source'
-        ? 'هایلایت متن انتخاب‌شده یا مرور هایلایت‌ها'
-        : 'برای هایلایت، حالت متن اصلی را انتخاب کنید.';
   }
   async function refresh() {
     const { active, source } = current();

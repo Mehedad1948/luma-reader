@@ -323,6 +323,14 @@
           <i data-icon="Highlighter"></i>
         </button>
         <button id="speak" title="خوانش صوتی با صدای دستگاه"><i data-icon="Volume2"></i></button>
+        <button
+          id="readingButton"
+          popovertarget="readingOptions"
+          title="تنظیمات مطالعه"
+          aria-label="تنظیمات مطالعه"
+        >
+          <i data-icon="SlidersHorizontal"></i>
+        </button>
         <button id="smaller" title="کوچک‌تر"><i data-icon="Minus"></i></button>
         <button id="larger" title="بزرگ‌تر"><i data-icon="Plus"></i></button>
         <button class="theme" title="تغییر پوسته"><i data-icon="Moon"></i></button>
@@ -388,10 +396,32 @@
         </select>
         <button id="trCount" class="tint" hidden></button
         ><button id="prev" title="قبلی"><i data-icon="ChevronRight"></i>قبلی</button>
-        <span id="where"></span
-        ><input id="seek" type="range" min="1" value="1" aria-label="موقعیت در کتاب" />
+        <button id="where" aria-controls="seek">
+          <span class="location"><span id="locationLabel"></span><i data-icon="ArrowLeftRight"></i></span>
+          <span class="metrics"><span id="partProgress"></span><span id="bookProgress"></span></span>
+        </button>
+        <input id="seek" type="range" min="0" max="100000" value="0" aria-label="موقعیت در فصل" />
         <button id="next">بعدی<i data-icon="ChevronLeft"></i></button>
       </footer>
+    </div>
+    <div id="selectionBar" hidden role="group" aria-label="کپی و هایلایت"></div>
+    <div id="readingOptions" popover aria-label="تنظیمات مطالعه">
+      <div class="row">
+        <strong>تنظیمات مطالعه</strong
+        ><button popovertarget="readingOptions" popovertargetaction="hide" aria-label="بستن">
+          <i data-icon="X"></i>
+        </button>
+      </div>
+      <div class="row">
+        <label for="columnWidth">عرض ستون متن</label><output id="widthValue" for="columnWidth"></output>
+      </div>
+      <input id="columnWidth" type="range" min="480" max="1240" value="780" step="20" />
+      <div class="row">
+        <small>باریک</small><button id="widthDefault">عرض پیش‌فرض</button><small>عریض</small>
+      </div>
+      <p class="hint" id="pdfWidthHint" hidden>
+        عرض ستون برای ترجمه است. اندازهٔ صفحهٔ اصلی را با دکمه‌های − و + تغییر دهید.
+      </p>
     </div>
     <dialog id="translationEdit" aria-labelledby="trTitle">
       <header>

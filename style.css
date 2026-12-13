@@ -918,6 +918,10 @@ option {
   font-size: 24px;
   pointer-events: none;
 }
+#reader:not([hidden]) ~ #toast {
+  bottom: 80px;
+  pointer-events: none;
+}
 #toast {
   position: fixed;
   inset: auto 0 32px;
@@ -1060,7 +1064,7 @@ footer {
   font:
     var(--size, 21px)/2.05 Vazir,
     sans-serif;
-  max-width: 780px;
+  max-width: var(--column, 780px);
   padding: 0 30px;
   margin: auto;
   overflow-wrap: anywhere;
@@ -1103,11 +1107,309 @@ footer {
   gap: 18px;
 }
 #seek {
-  width: 35vw;
+  flex: 0 1 36vw;
+  min-width: 90px;
+  height: 24px;
+  margin: 0;
+}
+#seek:disabled {
+  appearance: none;
+  background: var(--accent);
+  border-radius: 4px;
+  height: 5px;
+  opacity: 0.65;
+  cursor: default;
+}
+#seek:disabled::-webkit-slider-thumb {
+  appearance: none;
 }
 #where {
-  font-size: 14px;
+  padding: 3px 12px;
+  gap: 12px;
+  font-size: 13px;
+  min-height: 38px;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+#where .location,
+#where .metrics {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#where svg {
+  width: 15px;
+  height: 15px;
   color: var(--muted);
+}
+#where .metrics {
+  color: var(--muted);
+  gap: 2px;
+}
+.metrics span {
+  padding: 3px 8px;
+  border-radius: 8px;
+  min-width: 66px;
+  font-size: 12px;
+}
+#where[data-scale='part'] #partProgress,
+#where[data-scale='book'] #bookProgress {
+  color: var(--accent);
+  background: var(--tint);
+  font-weight: 750;
+}
+#reader footer {
+  gap: clamp(4px, 1vw, 16px);
+  padding: 10px 16px;
+}
+@media (max-width: 1100px) {
+  #where {
+    flex-direction: column;
+    gap: 0;
+    padding: 0 3px;
+  }
+  .metrics span {
+    padding: 1px 5px;
+  }
+  #reader footer {
+    padding-block: 6px;
+  }
+}
+#readingOptions,
+#selectionBar {
+  position: fixed;
+  margin: 0;
+  inset: auto;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--fg);
+  box-shadow:
+    0 3px 6px #152b2410,
+    0 12px 36px #152b2424;
+}
+#readingOptions {
+  width: 320px;
+  padding: 14px 19px;
+}
+#readingOptions .row {
+  justify-content: space-between;
+  font-size: 14px;
+}
+#readingOptions .row:first-child {
+  margin-bottom: 14px;
+  font-size: 16px;
+}
+#readingOptions .row:first-child button {
+  min-height: 32px;
+  padding: 4px;
+}
+#readingOptions output {
+  color: var(--accent);
+  font-weight: 650;
+}
+#readingOptions small {
+  color: var(--muted);
+}
+#columnWidth {
+  display: block;
+  width: 100%;
+  margin: 12px 0 4px;
+}
+#widthDefault {
+  color: var(--accent);
+  font-size: 13px;
+  min-height: 32px;
+}
+#selectionBar {
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  padding: 6px 8px;
+  gap: 1px;
+  direction: rtl;
+  user-select: none;
+}
+#selectionBar::before {
+  content: '';
+  position: absolute;
+  left: var(--tip);
+  bottom: -6px;
+  width: 10px;
+  height: 10px;
+  background: var(--card);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  transform: translateX(-50%) rotate(45deg);
+}
+#selectionBar.below::before {
+  top: -6px;
+  bottom: auto;
+  transform: translateX(-50%) rotate(225deg);
+}
+#selectionBar button {
+  min-height: 34px;
+  height: 34px;
+  padding: 0 9px;
+  font-size: 14px;
+  gap: 6px;
+}
+#selectionBar .copyText {
+  color: var(--accent);
+  margin-left: 6px;
+}
+#selectionBar .eraseNote {
+  color: var(--danger);
+  margin-right: 6px;
+}
+#selectionBar .copyText::after,
+#selectionBar .eraseNote::before {
+  position: absolute;
+  content: '';
+  height: 18px;
+  width: 1px;
+  background: var(--line);
+}
+#selectionBar .copyText,
+#selectionBar .eraseNote {
+  position: relative;
+}
+#selectionBar .copyText::after {
+  left: -4px;
+}
+#selectionBar .eraseNote::before {
+  right: -4px;
+}
+#selectionBar svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 2;
+}
+#selectionBar .swatch {
+  padding: 0;
+  width: 33px;
+  position: relative;
+  border-radius: 50%;
+}
+.swatch::before {
+  content: '';
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #0001;
+  background: var(--ink);
+  transition: transform 150ms;
+}
+.swatch[aria-pressed='true']::before {
+  outline: 1.6px solid var(--ink);
+  outline-offset: 2px;
+}
+#selectionBar .swatch:hover {
+  background: transparent;
+}
+.swatch:hover::before {
+  transform: scale(1.12);
+}
+#selectionBar .swatch svg {
+  position: absolute;
+  color: #263a36;
+  stroke-width: 3;
+  width: 15px;
+  opacity: 0;
+}
+#selectionBar .swatch[aria-pressed='true'] svg {
+  opacity: 1;
+}
+.noteItem {
+  border-inline-start: 4px solid var(--ink);
+  padding-inline-start: 6px;
+}
+.noteItem .result {
+  flex: 1;
+  min-width: 0;
+}
+.noteItem small {
+  overflow-wrap: anywhere;
+}
+[data-color='notes'] {
+  --ink: #ffcf57;
+}
+::highlight(notes) {
+  background: #ffcf57b3;
+  color: #202728;
+}
+.dark ::highlight(notes) {
+  background: #ffcf57da;
+  color: #182321;
+}
+.pdf ::highlight(notes),
+.dark .pdf ::highlight(notes) {
+  background: #ffcf5780;
+  color: transparent;
+}
+[data-color='mint'] {
+  --ink: #72d9a8;
+}
+::highlight(mint) {
+  background: #72d9a8b3;
+  color: #202728;
+}
+.dark ::highlight(mint) {
+  background: #72d9a8da;
+  color: #182321;
+}
+.pdf ::highlight(mint),
+.dark .pdf ::highlight(mint) {
+  background: #72d9a880;
+  color: transparent;
+}
+[data-color='sky'] {
+  --ink: #80c6ff;
+}
+::highlight(sky) {
+  background: #80c6ffb3;
+  color: #202728;
+}
+.dark ::highlight(sky) {
+  background: #80c6ffda;
+  color: #182321;
+}
+.pdf ::highlight(sky),
+.dark .pdf ::highlight(sky) {
+  background: #80c6ff80;
+  color: transparent;
+}
+[data-color='rose'] {
+  --ink: #ff9dae;
+}
+::highlight(rose) {
+  background: #ff9daeb3;
+  color: #202728;
+}
+.dark ::highlight(rose) {
+  background: #ff9daeda;
+  color: #182321;
+}
+.pdf ::highlight(rose),
+.dark .pdf ::highlight(rose) {
+  background: #ff9dae80;
+  color: transparent;
+}
+[data-color='lilac'] {
+  --ink: #bea2ff;
+}
+::highlight(lilac) {
+  background: #bea2ffb3;
+  color: #202728;
+}
+.dark ::highlight(lilac) {
+  background: #bea2ffda;
+  color: #182321;
+}
+.pdf ::highlight(lilac),
+.dark .pdf ::highlight(lilac) {
+  background: #bea2ff80;
+  color: transparent;
 }
 .pdf {
   position: relative;
@@ -1152,13 +1454,6 @@ footer {
 }
 .textLayer ::selection {
   background: #549fef60;
-}
-::highlight(notes) {
-  background: #ffcf5aa8;
-  color: #2e241a;
-}
-.pdf ::highlight(notes) {
-  color: transparent;
 }
 ::highlight(found) {
   background: #f6d273;
