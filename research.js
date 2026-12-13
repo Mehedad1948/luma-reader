@@ -1,3 +1,4 @@
+import { preparePage, translation } from './translation-source.js';
 import { setupPreferences } from './preferences.js';
 import { openDocument } from './books.js';
 import { normalize, passages } from './passages.js';
@@ -219,6 +220,44 @@ export function setupResearch({ $, db, books, read, assistant, node, notify, fa,
     meter.max = b.count;
     meter.value = i.done + extra;
   }
+  // Backfill source units independently of embeddings, including books indexed before v0.6.
+  const sourceJobs = new Map();
+  function prepareTranslations(b) {
+    const id = b.id;
+    if (sourceJobs.has(id)) return;
+    const job = Symbol();
+    sourceJobs.set(id, job);
+    const valid = () => sourceJobs.get(id) === job && item(id)?.translations && item(id)?.shared;
+    const report = (message) => {
+      const el = rows.get(id)?.el.querySelector('.translation-state');
+      if (el) el.textContent = message;
+    };
+    (async () => {
+      let doc;
+      try {
+        const prepared = new Set(await translation(id, 'available'));
+        if (prepared.size < b.count && valid()) {
+          doc = await openDocument(await db.get('files', id), b.format);
+          for (let part = 0; part < b.count; part++) {
+            if (!valid()) return;
+            if (prepared.has(part)) continue;
+            report('آماده‌سازی متن برای ترجمه · ' + fa(part + 1) + ' از ' + fa(b.count));
+            await preparePage(b, doc, part, true);
+            if (part % 5 === 4) await new Promise((r) => setTimeout(r, 10));
+          }
+        }
+        if (valid())
+          report(
+            'متن آماده است. ایجنت می‌تواند واژه‌نامه و ترجمه‌ها را بخواند و بندهای خالی را ترجمه کند.',
+          );
+      } catch {
+        if (valid()) report('آماده‌سازی ناتمام ماند. برای ادامه، دسترسی ترجمه را خاموش و روشن کنید.');
+      } finally {
+        if (sourceJobs.get(id) === job) sourceJobs.delete(id);
+        if (doc) await doc.dispose();
+      }
+    })().catch(() => notify('آماده‌سازی متن کامل نشد.'));
+  }
   function drawRow(b) {
     const row = rows.get(b.id);
     if (!row) return;
@@ -281,17 +320,33 @@ export function setupResearch({ $, db, books, read, assistant, node, notify, fa,
     const grants = node('div', 'r-grants');
     function permission(key, label) {
       const el = tick(label, i[key], async (value) => {
+        if (
+          key === 'translations' &&
+          value &&
+          !window.confirm(
+            'اجازه می‌دهید ایجنت‌های متصل، متن و واژه‌نامه و ترجمه‌های این کتاب را بخوانند و برای بندهای خالی ترجمه ذخیره کنند؟ ترجمه‌های قبلی قابل بازنویسی نیستند.',
+          )
+        ) {
+          el.firstChild.checked = false;
+          return;
+        }
         await change({ action: 'grant', id, key, value });
+        if (!item(id)?.translations) sourceJobs.delete(id);
         if (key === 'shared' && $('sourceMode').value !== 'all') drawRows();
         else drawRow(b);
-        if (value && key !== 'shared') await sync(id, key);
+        if (key === 'translations' && value) prepareTranslations(b);
+        else if (value && key !== 'shared') await sync(id, key);
       });
       el.firstChild.dataset.grant = key;
       return el;
     }
     grants.append(permission('shared', 'اجازه به ایجنت‌ها'));
     if (i.shared)
-      grants.append(permission('highlights', 'هایلایت‌ها'), permission('summaries', 'خلاصه‌ها'));
+      grants.append(
+        permission('highlights', 'هایلایت‌ها'),
+        permission('summaries', 'خلاصه‌ها'),
+        permission('translations', 'خواندن و افزودن ترجمه'),
+      );
     const forget = control(
       'حذف نمایه',
       async () => {
@@ -308,6 +363,14 @@ export function setupResearch({ $, db, books, read, assistant, node, notify, fa,
     );
     grants.append(forget);
     row.el.append(grants);
+    if (i.translations)
+      row.el.append(
+        node(
+          'p',
+          'hint translation-state',
+          sourceJobs.has(id) ? 'در حال آماده‌سازی متن…' : 'ایجنت می‌تواند ترجمهٔ بندهای خالی را ذخیره کند.',
+        ),
+      );
   }
   function drawRows() {
     rows.clear();
@@ -327,11 +390,12 @@ export function setupResearch({ $, db, books, read, assistant, node, notify, fa,
       list.append(node('p', 'hint', books.length ? 'کتابی پیدا نشد.' : 'از کتابخانه یک کتاب اضافه کنید.'));
     $('sourceRows').replaceChildren(list);
   }
-  async function remove(id) {
+  async function remove(id, deleteBook = false) {
+    sourceJobs.delete(id);
     removing.add(id);
     if (current?.id === id) current.cancelled = true;
     try {
-      await change({ action: 'remove', id });
+      await change({ action: 'remove', id, deleteBook });
       failed.delete(id);
       clearHits();
       if (book(id)) drawRows();
@@ -687,9 +751,10 @@ export function setupResearch({ $, db, books, read, assistant, node, notify, fa,
     await change({ action: 'status' });
     for (const i of state.items) {
       if (!book(i.id)) {
-        await change({ action: 'remove', id: i.id });
+        await change({ action: 'remove', id: i.id, deleteBook: true });
         continue;
       }
+      if (i.translations) prepareTranslations(book(i.id));
       await sync(i.id, 'summaries');
       await sync(i.id, 'highlights');
     }

@@ -1,3 +1,4 @@
+import { setupBilingual } from './bilingual.js';
 import { setupResearch } from './research.js';
 import { openDB } from 'idb';
 import {
@@ -134,6 +135,7 @@ const searchKey = (str) =>
 function save(book) {
   return db.put('books', book, book.id).catch(() => notify('ذخیرهٔ تغییرات ممکن نشد.'));
 }
+const bilingual = setupBilingual({ $, node, current: () => ({ source, active }), render, notify, fa });
 const assistant = setupAI(
   $,
   db,
@@ -141,6 +143,7 @@ const assistant = setupAI(
   () => ({ active, source }),
   () => setPane('summaries'),
   (id) => research.sync(id, 'summaries'),
+  bilingual.switchTo,
 );
 document.documentElement.classList.toggle('dark', localStorage.theme === 'dark');
 document.querySelectorAll('.theme').forEach(
@@ -295,14 +298,14 @@ function options(book) {
         node(
           'p',
           'hint',
-          'نسخهٔ داخل کتابخانه، نشانک‌ها، هایلایت‌ها، خلاصه‌ها و پیش‌نویس‌ها حذف می‌شوند. فایل اصلی در جای خود می‌ماند.',
+          'نسخهٔ داخل کتابخانه، نشانک‌ها، هایلایت‌ها، ترجمه‌ها، خلاصه‌ها و پیش‌نویس‌ها حذف می‌شوند. فایل اصلی در جای خود می‌ماند.',
         ),
         button('انصراف', () => $('panel').close()),
         button(
           'حذف کتاب',
           async () => {
             try {
-              await research.remove(book.id);
+              await research.remove(book.id, true);
             } catch {
               notify('حذف نمایه ممکن نشد. دوباره تلاش کنید.');
               return;
@@ -462,7 +465,7 @@ async function read(book, hit) {
     drawChapters();
     $('library').hidden = true;
     $('reader').hidden = false;
-    await render(hit ? hit.section - 1 : book.position, hit ? 0 : book.offset);
+    await render(hit ? hit.section - 1 : book.position, hit ? 0 : book.offset, '', !!hit);
     if (hit && active === book)
       search.reveal(hit).catch(() => notify('بخش باز شد، اما تعیین محل دقیق متن ممکن نشد.'));
   } catch {
@@ -474,7 +477,7 @@ function stopSpeech() {
   speechSynthesis.cancel();
   $('speak').classList.remove('on');
 }
-async function render(index, offset = 0, fragment = '') {
+async function render(index, offset = 0, fragment = '', originalOnly = false) {
   if (!source || index < 0 || index >= active.count) return;
   const id = ++renderId;
   rendering = true;
@@ -506,15 +509,17 @@ async function render(index, offset = 0, fragment = '') {
   $('page').style.setProperty('--size', size + 'px');
   try {
     const width = Math.round(Math.min(800, view.clientWidth - 48) * zoom);
-    const page = await source.section(index, width);
+    const translated = await bilingual.page(active, source, index, width, originalOnly);
     if (id !== renderId) return;
+    bilingual.show(translated);
+    const page = translated.root;
     $('page').replaceChildren(page);
     await Promise.allSettled([
       document.fonts.ready,
       ...Array.from(page.querySelectorAll('img'), (img) => img.decode()),
     ]);
     if (id !== renderId) return;
-    paintNotes();
+    if (translated.language === 'source') paintNotes();
     view.scrollTop = offset * (view.scrollHeight - view.clientHeight);
     view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
     if (fragment)
@@ -576,7 +581,7 @@ const search = setupSearch({
   db,
   hasIndex: (id) => research.hasIndex(id),
   current: () => ({ source, active }),
-  render,
+  render: (index) => render(index, 0, '', true),
   textRange,
   fa,
 });
@@ -662,7 +667,8 @@ $('searchBook').onclick = () => setPane(pane === 'find' ? null : 'find');
 $('smaller').onclick = $('larger').onclick = (e) => {
   storePosition();
   const step = e.currentTarget.id === 'larger' ? 1 : -1;
-  if (active.format === 'PDF') localStorage.zoom = zoom = Math.max(0.5, Math.min(3, zoom + step * 0.15));
+  if (active.format === 'PDF' && $('languageMode').value !== 'fa')
+    localStorage.zoom = zoom = Math.max(0.5, Math.min(3, zoom + step * 0.15));
   else localStorage.size = size = Math.max(14, Math.min(40, size + step * 2));
   render(active.position, active.offset);
 };
@@ -676,7 +682,10 @@ window.onresize = () => {
 $('speak').onclick = async () => {
   if ($('speak').classList.contains('on')) return stopSpeech();
   const id = renderId;
-  const text = await source.text(active.position);
+  const text =
+    $('languageMode').value === 'source'
+      ? await source.text(active.position)
+      : [...$('page').querySelectorAll('.tr-line:not(.untranslated)')].map((n) => n.textContent).join('\n');
   if (id !== renderId) return;
   if (!text) return notify('متنی برای خواندن پیدا نشد.');
   const lang = /[\u0600-\u06ff]/.test(text) ? 'fa' : 'en';

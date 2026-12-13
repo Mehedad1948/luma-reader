@@ -1,3 +1,151 @@
+#languageMode {
+  background: var(--bg);
+  color: var(--accent);
+  border: 1px solid var(--line);
+  font-size: 14px;
+}
+#trCount {
+  font-size: 13px;
+}
+#page article.translated-page {
+  direction: rtl;
+  text-align: start;
+}
+.tr-group {
+  display: block;
+  direction: rtl;
+  text-align: right;
+  line-height: 2.1;
+  margin: 0.75em 0;
+  white-space: normal;
+}
+.tr-line {
+  white-space: pre-line;
+}
+.tr-line.untranslated {
+  display: block;
+  color: var(--muted);
+  text-align: start;
+  font-family: Georgia, Vazir, serif;
+}
+.tr-original {
+  display: block;
+  text-align: start;
+  font:
+    normal 0.91em/1.85 Georgia,
+    Vazir,
+    serif;
+  margin: 6px 0 18px;
+  padding: 12px 18px;
+  background: var(--card);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 8px;
+  white-space: pre-line;
+}
+.tr-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  user-select: none;
+  flex-wrap: wrap;
+}
+.tr-actions .tr-action {
+  font:
+    500 13px Vazir,
+    sans-serif;
+  min-height: 28px;
+  padding: 2px 9px;
+  color: var(--muted);
+  border-radius: 7px;
+}
+.tr-action[aria-expanded] {
+  color: var(--accent);
+  background: var(--tint);
+}
+.pdf-bilingual .pdf {
+  margin: 28px auto;
+}
+#translationEdit {
+  width: min(720px, 92vw);
+}
+#trOriginal,
+#oldText {
+  max-height: 23vh;
+  overflow: auto;
+  line-height: 1.9;
+  user-select: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#trInput {
+  font-size: 18px;
+  line-height: 2;
+  min-height: 23vh;
+}
+#translatePane {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+#translatePane .row:has(#trScope[hidden]) {
+  display: none;
+}
+#translatePane .tr-meta {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg);
+  font-size: 14px;
+}
+#translatePane summary {
+  color: var(--accent);
+  font-weight: 620;
+  font-size: 14px;
+}
+#terms {
+  min-height: 100px;
+  margin: 6px 0;
+  line-height: 1.9;
+}
+#translationPreview {
+  max-height: 140px;
+  overflow: auto;
+  line-height: 2.05;
+  font-size: 16px;
+  user-select: text;
+  white-space: pre-wrap;
+}
+#assistant:not(.summary) section {
+  grid-template-columns: minmax(0, 1fr);
+}
+#assistant:not(.summary) #notice {
+  font-size: 13px;
+}
+#assistant:not(.summary) #job:empty {
+  display: none;
+}
+#assistant:not(.summary) #job {
+  color: var(--accent);
+}
+#settings .translation-state {
+  font-size: 13px;
+  margin: 7px 0;
+}
+#settings .r-source .r-grants {
+  column-gap: 13px;
+  row-gap: 7px;
+}
+@media (max-width: 950px) {
+  #trCount {
+    display: none;
+  }
+  #languageMode {
+    padding-inline: 6px;
+  }
+  footer {
+    gap: 4px;
+  }
+}
+
 #research .eyebrow {
   color: var(--accent);
 }

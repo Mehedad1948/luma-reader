@@ -87,6 +87,7 @@ async function epub(bytes) {
     const body = doc.querySelector('body') || new DOMParser().parseFromString(raw, 'text/html').body;
     const root = document.createElement('article');
     const pending = [];
+    const bodyNumbers = new Map([...body.children].map((element, i) => [element, i + 1]));
     // Reconstruct only text, structural elements and local raster images.
     function copy(parent, source) {
       if (source.nodeType === 3) return parent.append(source.data);
@@ -94,8 +95,11 @@ async function epub(bytes) {
       const tag = source.localName.toLowerCase();
       if (['script', 'style', 'iframe', 'object', 'form', 'noscript'].includes(tag)) return;
       if (tag === 'img' || tag === 'image') {
-        if (!withImages) return;
         const img = document.createElement('img');
+        if (!withImages) {
+          parent.append(img);
+          return;
+        }
         const src =
           source.getAttribute('src') || source.getAttribute('href') || source.getAttribute('xlink:href');
         img.alt = source.getAttribute('alt') || '';
@@ -104,13 +108,14 @@ async function epub(bytes) {
           picture(pathOf(path, src))
             .then((url) => {
               if (url) img.src = url;
-              else img.remove();
+              else img.hidden = true;
             })
-            .catch(() => img.remove()),
+            .catch(() => (img.hidden = true)),
         );
         return;
       }
       const el = document.createElement(allowed.has(tag) ? tag : 'span');
+      if (parent === root) el.dataset.bodyNumber = bodyNumbers.get(source);
       if (source.id) el.dataset.anchor = source.id;
       if (tag === 'a') {
         const ref = source.getAttribute('href');

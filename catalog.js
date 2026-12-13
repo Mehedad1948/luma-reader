@@ -1,3 +1,4 @@
+import { initTranslations } from './translation-store.js';
 import { DatabaseSync } from 'node:sqlite';
 import { normalize, similarity } from './passages.js';
 
@@ -27,6 +28,7 @@ export function openIndex(path, readOnly = false) {
     );
     CREATE INDEX IF NOT EXISTS extraLookup ON extras(book,kind,part);
   `);
+  if (!readOnly) initTranslations(db);
   return db;
 }
 
@@ -137,7 +139,7 @@ export function retrieve(db, name, args, vector) {
       case 'list_books':
         return db
           .prepare(
-            'SELECT id AS bookId,title,author,format,total AS sections,done AS indexedSections,pieces AS passages,highlights,summaries FROM books WHERE shared=1 ORDER BY title,id LIMIT ? OFFSET ?',
+            'SELECT id AS bookId,title,author,format,total AS sections,done AS indexedSections,pieces AS passages,highlights,summaries,EXISTS(SELECT 1 FROM translation_access WHERE book=books.id) AS translationAccess FROM books WHERE shared=1 ORDER BY title,id LIMIT ? OFFSET ?',
           )
           .all(limit, offset);
       case 'get_chapters':

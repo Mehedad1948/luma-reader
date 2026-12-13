@@ -381,12 +381,39 @@
         <div id="viewport" tabindex="0"><div id="page"></div></div>
       </div>
       <footer>
-        <button id="prev" title="قبلی"><i data-icon="ChevronRight"></i>قبلی</button>
+        <select id="languageMode" aria-label="زبان مطالعه" title="زبان مطالعه">
+          <option value="source">متن اصلی</option>
+          <option value="fa">فارسی</option>
+          <option value="both">دوزبانه</option>
+        </select>
+        <button id="trCount" class="tint" hidden></button
+        ><button id="prev" title="قبلی"><i data-icon="ChevronRight"></i>قبلی</button>
         <span id="where"></span
         ><input id="seek" type="range" min="1" value="1" aria-label="موقعیت در کتاب" />
         <button id="next">بعدی<i data-icon="ChevronLeft"></i></button>
       </footer>
     </div>
+    <dialog id="translationEdit" aria-labelledby="trTitle">
+      <header>
+        <h2 id="trTitle">ترجمهٔ فارسی</h2>
+        <button class="close" title="بستن"><i data-icon="X"></i></button>
+      </header>
+      <form id="translationForm">
+        <div dir="auto" id="trOriginal"></div>
+        <textarea
+          id="trInput"
+          dir="rtl"
+          aria-label="ترجمهٔ این بند"
+          placeholder="ترجمهٔ فارسی را وارد کنید…"
+          maxlength="20000"
+          required
+        ></textarea>
+        <div class="row">
+          <small class="hint" id="trOrigin"></small
+          ><button class="primary" id="saveUnit">ذخیرهٔ ترجمه</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="panel">
       <header>
         <h2></h2>
@@ -416,6 +443,46 @@
         </div>
         <select id="part" aria-label="بخش ترجمه"></select>
         <p class="hint" id="notice"></p>
+        <div id="translatePane" hidden>
+          <div class="row">
+            <select id="trScope" aria-label="محدودهٔ ترجمه" hidden>
+              <option value="part">این صفحه</option>
+              <option value="chapter">این فصل</option>
+              <option value="range">بازهٔ صفحات</option></select
+            ><select id="trEnd" aria-label="پایان بازه" hidden></select>
+          </div>
+          <div class="row tr-meta">
+            <strong id="translationStatus"></strong
+            ><button class="tint" id="readTranslation">مطالعهٔ فارسی</button>
+          </div>
+          <div id="translationPreview" dir="rtl" hidden></div>
+          <details id="termsPanel">
+            <summary>واژه‌نامه و شیوهٔ ترجمهٔ این کتاب</summary>
+            <p class="hint">
+              معادل نام‌ها و اصطلاحات را بنویسید. سرویس ترجمه و ایجنت‌های دارای مجوز ترجمه این راهنما را
+              می‌بینند.
+            </p>
+            <textarea
+              id="terms"
+              dir="auto"
+              maxlength="4000"
+              placeholder="هر اصطلاح و معادل آن را در یک سطر بنویسید…"
+              aria-label="واژه‌نامهٔ کتاب"
+            ></textarea>
+            <button id="saveTerms" class="tint">ذخیرهٔ واژه‌نامه</button>
+          </details>
+          <button id="importTranslation" class="link" title="فایل شماره‌دار فصل با پسوند fa.txt">
+            ورود ترجمهٔ این فصل از فایل ‎.fa.txt</button
+          ><input id="translatedFile" type="file" accept=".txt" hidden />
+          <details id="oldTranslation" hidden>
+            <summary>پیش‌نویس‌های نسخهٔ قبلی</summary>
+            <p class="hint">
+              متن قدیمی شمارهٔ بند ندارد. برای انتقال آن، «ترجمهٔ دستی» را بزنید و ترجمه را در بند مربوط ذخیره
+              کنید.
+            </p>
+            <div dir="auto" id="oldText"></div>
+          </details>
+        </div>
         <div id="readingSummary" tabindex="0" hidden>
           <h1 id="summaryTitle" dir="auto"></h1>
           <article id="summaryContent" aria-label="متن خلاصه"></article>

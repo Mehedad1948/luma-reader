@@ -1,3 +1,4 @@
+import { purgeTranslations, translationRequest } from './translation-store.js';
 import { parentPort, workerData } from 'node:worker_threads';
 import { openIndex, atomic, floats, search } from './catalog.js';
 import { normalize } from './passages.js';
@@ -11,7 +12,11 @@ function status() {
   return {
     ...db.prepare('SELECT enabled,paused FROM settings').get(),
     bytes: db.prepare('SELECT page_count * page_size AS n FROM pragma_page_count,pragma_page_size').get().n,
-    items: db.prepare('SELECT id,done,cursor,pieces,shared,highlights,summaries FROM books').all(),
+    items: db
+      .prepare(
+        'SELECT id,done,cursor,pieces,shared,highlights,summaries,EXISTS(SELECT 1 FROM translation_access WHERE book=books.id) AS translations FROM books',
+      )
+      .all(),
   };
 }
 function perform({ action, id, ...a }) {
@@ -30,7 +35,9 @@ function perform({ action, id, ...a }) {
     return search(db, { bookId: id, query: a.query, limit: 12 }, a.vector, false);
   }
   check(/^[0-9a-f]{64}$/.test(id));
+  if (action === 'translation') return translationRequest(db, id, a);
   if (action === 'remove') {
+    if (a.deleteBook === true) purgeTranslations(db, id);
     db.prepare('DELETE FROM books WHERE id=?').run(id);
     return status();
   }
@@ -57,10 +64,20 @@ function perform({ action, id, ...a }) {
           .map((r) => floats(r.vector));
   check(b);
   if (action === 'grant') {
+    if (a.key === 'translations') {
+      check(typeof a.value === 'boolean' && b.shared);
+      db.prepare(
+        a.value
+          ? 'INSERT OR IGNORE INTO translation_access VALUES(?)'
+          : 'DELETE FROM translation_access WHERE book=?',
+      ).run(id);
+      return status();
+    }
     check(['shared', 'highlights', 'summaries'].includes(a.key) && typeof a.value === 'boolean');
     db.prepare('UPDATE books SET ' + a.key + '=? WHERE id=?').run(+a.value, id);
     if (!a.value) {
       if (a.key === 'shared') {
+        db.prepare('DELETE FROM translation_access WHERE book=?').run(id);
         db.prepare('UPDATE books SET highlights=0,summaries=0 WHERE id=?').run(id);
         db.prepare('DELETE FROM extras WHERE book=?').run(id);
       } else db.prepare('DELETE FROM extras WHERE book=? AND kind=?').run(id, a.key);
@@ -108,12 +125,21 @@ function perform({ action, id, ...a }) {
 }
 parentPort.on('message', ({ ticket, request }) => {
   try {
-    const read = ['status', 'vectors', 'search'].includes(request.action);
+    const read =
+      ['status', 'vectors', 'search'].includes(request.action) ||
+      (request.action === 'translation' && ['progress', 'available', 'read', 'terms'].includes(request.op));
     parentPort.postMessage({
       ticket,
       value: read ? perform(request) : atomic(db, () => perform(request), true),
     });
   } catch (error) {
-    parentPort.postMessage({ ticket, error: true });
+    parentPort.postMessage({
+      ticket,
+      error: error.message.startsWith('Translation conflict')
+        ? 'هم‌زمان یک ترجمهٔ دیگر ذخیره شده است. بخش را دوباره باز کنید.'
+        : error.message === 'Source changed.'
+          ? 'متن این بخش با نسخهٔ ذخیره‌شده هم‌خوانی ندارد.'
+          : 'عملیات ذخیره یا خواندن انجام نشد. فضای آزاد دستگاه را بررسی کنید.',
+    });
   }
 });

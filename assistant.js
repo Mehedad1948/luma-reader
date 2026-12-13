@@ -1,3 +1,4 @@
+import { setupTranslation } from './translate.js';
 import MarkdownIt from 'markdown-it';
 
 // Model responses are untrusted. Keep typography, without HTML, navigation or media loads.
@@ -5,7 +6,8 @@ export const markdown = new MarkdownIt({ html: false, linkify: false, breaks: tr
 markdown.renderer.rules.image = () => '';
 markdown.renderer.rules.link_open = markdown.renderer.rules.link_close = () => '';
 
-export function setupAI($, db, notify, current, showSummaries, onSummary) {
+export function setupAI($, db, notify, current, showSummaries, onSummary, showTranslation) {
+  const translator = setupTranslation({ $, db, current, notify, call, show: showTranslation });
   const api = window.luma;
   const settings = $('settings');
   const assistant = $('assistant');
@@ -89,7 +91,8 @@ export function setupAI($, db, notify, current, showSummaries, onSummary) {
   function display() {
     const summary = task === 'summary';
     const text = $('answer').value;
-    $('answer').hidden = summary && !editing;
+    $('answer').hidden = !summary || !editing;
+    $('translatePane').hidden = summary;
     $('readingSummary').hidden = !summary || editing;
     $('actions').hidden = editing;
     $('editActions').hidden = !editing;
@@ -272,6 +275,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary) {
     const position = entry?.start ?? active.position;
     const summary = mode === 'summary';
     task = mode;
+    translator.reset();
     assistant.classList.toggle('summary', summary);
     editing = false;
     savedText = '';
@@ -302,7 +306,12 @@ export function setupAI($, db, notify, current, showSummaries, onSummary) {
         : range;
       $('summaryTitle').textContent = summaryRange.label;
       $('readingSummary').style.setProperty('--size', $('page').style.getPropertyValue('--size'));
-      await loadDraft(entry, summary);
+      if (summary) await loadDraft(entry, true);
+      else
+        await translator.load(
+          services.find((s) => s.id === $('engine').value),
+          true,
+        );
     } finally {
       if (session === opening) assistant.querySelector('section').inert = false;
     }
@@ -319,6 +328,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary) {
   $('summary').onclick = () => openAssistant('summary');
   $('ai').onclick = () => openAssistant('translate');
   async function loadDraft(entry, findSaved = false) {
+    if (task === 'translate') return translator.load(services.find((s) => s.id === $('engine').value));
     const id = ++version;
     const { active } = current();
     let engine = $('engine').value;
@@ -364,7 +374,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary) {
     if (task === 'summary') readMode();
     else display();
   }
-  $('part').onchange = () => loadDraft();
+  $('trEnd').onchange = $('trScope').onchange = $('part').onchange = () => loadDraft();
   $('engine').onchange = () => {
     localStorage.engine = $('engine').value;
     loadDraft();
@@ -379,9 +389,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary) {
     if (task === 'summary') onSummary(key.split(':')[0]);
     if (task === 'summary') savedText = record.text;
   }
-  $('answer').oninput = () => {
-    if (task === 'translate') save().catch(() => notify('ذخیرهٔ متن ممکن نشد.'));
-  };
+
   function readableText() {
     return task === 'summary' ? $('summaryContent').innerText : $('answer').value;
   }
@@ -412,6 +420,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary) {
   }
   function closeAssistant() {
     if (writing) return;
+    if (translator.busy) return translator.cancel();
     if (running) return stop();
     if (editing) {
       if ($('answer').value === savedText || confirm('از تغییرات ذخیره‌نشده صرف‌نظر شود؟')) readMode();
@@ -429,6 +438,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary) {
     const engine = $('engine').value;
     const service = services.find((s) => s.id === engine);
     if (!service?.connected) return $('configure').click();
+    if (task === 'translate') return translator.generate(service);
     if (task === 'summary' && storedModel !== service.model) {
       await loadDraft();
       return notify('مدل سرویس تغییر کرده است. برای استفاده از مدل فعلی، شروع را بزنید.');

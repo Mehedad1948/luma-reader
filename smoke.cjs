@@ -13,10 +13,19 @@ process.env.CODEX_HOME = path.join(profile, '.codex');
 process.env.CLAUDE_CONFIG_DIR = profile;
 // Intercept all model calls in this process. No provider account is used.
 let calls = 0;
+let malformed = false;
 global.fetch = async (url, options) => {
   assert.equal(new URL(url).hostname, 'integrate.api.nvidia.com');
   calls++;
   const message = JSON.parse(options.body).messages[1].content;
+  if (message.startsWith('{"glossary":')) {
+    if (malformed) return Response.json({ choices: [{ message: { content: '{}' } }] });
+    const { units } = JSON.parse(message);
+    const translations = units.map(({ id }) => ({ id, text: 'ترجمهٔ آزمایشی بند ' + id }));
+    return Response.json({
+      choices: [{ message: { content: JSON.stringify({ translations: translations.reverse() }) } }],
+    });
+  }
   return Response.json({
     choices: [
       {
@@ -92,9 +101,24 @@ app.once('browser-window-created', (_, win) => {
       await snap('settings');
       await exec("el('secret').value=crypto.randomUUID();el('connect').click()");
       await until("el('settings').hidden && el('assistant').open");
-      await exec("el('generate').click()");
+      await until("!el('generate').disabled && el('generate').textContent.includes('شروع')");
+      await exec("el('terms').value='sun = خورشید';el('generate').click()");
       await until("el('answer').value.includes('آزمایشی') && !el('answer').disabled");
-      await exec("el('assistant').close();el('summary').click()");
+      await until("!el('readTranslation').disabled");
+      await snap('translate');
+      await exec("el('readTranslation').click()");
+      await until("!!document.querySelector('.tr-line') && el('languageMode').value==='fa'");
+      assert(await exec("document.querySelector('h1 .tr-line').textContent.endsWith('1')"));
+      await exec("document.querySelector('p .tr-action').click()");
+      await until("!!document.querySelector('p .tr-original:not([hidden])')");
+      await snap('translated');
+      await exec(
+        "document.querySelector('p .tr-actions button:last-child').click(); el('trInput').value='ویرایش دستی';el('saveUnit').click()",
+      );
+      await until("document.querySelector('p .tr-line')?.textContent==='ویرایش دستی'");
+      await exec("el('languageMode').value='source';el('languageMode').dispatchEvent(new Event('change'))");
+      await until("!document.querySelector('.tr-line')&&!!document.querySelector('article h1')");
+      await exec("el('summary').click()");
       await until(
         "el('part').hidden && el('summaryTitle').textContent.includes('سنگ') && el('answer').value.includes('3')",
       );
@@ -221,6 +245,35 @@ app.once('browser-window-created', (_, win) => {
           "!!document.querySelector('#page article') && document.querySelector('#page article').childElementCount>0",
         );
         await snap('imported');
+        const legacy = process.argv.find((arg) => arg.endsWith('02-introduction.fa.txt'));
+        if (legacy) {
+          await exec("el('ai').click();window.confirm=()=>true;true");
+          await until("el('assistant').open && !el('readTranslation').disabled");
+          wc.debugger.attach('1.3');
+          const start = await wc.debugger.sendCommand('DOM.getDocument');
+          const target = await wc.debugger.sendCommand('DOM.querySelector', {
+            nodeId: start.root.nodeId,
+            selector: '#translatedFile',
+          });
+          await wc.debugger.sendCommand('DOM.setFileInputFiles', {
+            nodeId: target.nodeId,
+            files: [path.resolve(legacy)],
+          });
+          wc.debugger.detach();
+          await until("el('job').textContent.includes('وارد شد')");
+          console.log('Legacy translation:', await exec("el('translationStatus').textContent"));
+          await exec("el('readTranslation').click()");
+          await until(
+            "document.querySelector('.translated-page')?.innerText.includes('فلسفه علم سنجش ارزش‌هاست')",
+          );
+          await exec("document.querySelector('p .tr-action[aria-expanded]').click()");
+          await until("!!document.querySelector('p .tr-original:not([hidden])')");
+          await snap('introduction-fa');
+          await exec(
+            "el('languageMode').value='source';el('languageMode').dispatchEvent(new Event('change'))",
+          );
+          await until("document.querySelector('article') && !document.querySelector('.tr-line')");
+        }
         await exec(
           "el('findTab').click(); el('semantic').click();el('scope').value='part';el('bookQuery').value='فلسفه و ارزش شناخت حقیقت';el('lookup').requestSubmit()",
         );
@@ -267,7 +320,7 @@ app.once('browser-window-created', (_, win) => {
       const client = new Client({ name: 'luma-test', version: '1' });
       await client.connect(new StdioClientTransport(config));
       const tool = (name, args = {}) => client.callTool({ name, arguments: args });
-      assert.equal((await client.listTools()).tools.length, 9);
+      assert.equal((await client.listTools()).tools.length, 12);
       assert((await tool('list_books')).isError);
       await exec("el('goAgents').click();el('enableAgents').click()");
       await until("!el('checkMcp').disabled");
@@ -276,6 +329,24 @@ app.once('browser-window-created', (_, win) => {
       await until("!!srcRow().querySelector('[data-grant=summaries]')");
       const [{ bookId }] = (await tool('list_books')).structuredContent.results;
       assert(bookId);
+      assert((await tool('get_translation_units', { bookId, section: 2 })).isError);
+      await exec("window.confirm=()=>true;srcRow().querySelector('[data-grant=translations]').click()");
+      await until("srcRow().querySelector('.translation-state')?.textContent.includes('آماده است')");
+      const translated = (await tool('get_translation_units', { bookId, section: 2 })).structuredContent
+        .results;
+      assert.equal(translated.glossary, 'sun = خورشید');
+      assert(translated.units.some((u) => u.translation === 'ویرایش دستی'));
+      const pages = (await tool('list_translation_sections', { bookId })).structuredContent.results;
+      assert.equal(pages.prepared, 3);
+      const units = (await tool('get_translation_units', { bookId, section: 1 })).structuredContent.results
+        .units;
+      const agentEntry = { unitId: units[0].unitId, translation: 'ترجمهٔ ایجنت' };
+      const submit = (entries) => tool('save_translations', { bookId, section: 1, entries });
+      assert(
+        (await submit([agentEntry, { unitId: translated.units[0].unitId, translation: 'خطا' }])).isError,
+      );
+      assert.equal((await submit([agentEntry])).structuredContent.results.saved, 1);
+      assert((await submit([agentEntry])).isError);
       assert((await tool('get_highlights', { bookId })).isError);
       assert((await tool('get_summaries', { bookId })).isError);
       await exec("srcRow().querySelector('[data-grant=summaries]').click()");
@@ -338,6 +409,7 @@ app.once('browser-window-created', (_, win) => {
       await exec("el('pickBooks').click();srcRow().querySelector('[data-grant=shared]').click()");
       await until("!srcRow().querySelector('[data-grant=summaries]')");
       assert((await tool('get_passage', { passageId })).isError);
+      assert((await submit([{ unitId: units[1].unitId, translation: 'آزمایش' }])).isError);
       assert.equal((await tool('search_exact', { query: 'سنگ' })).structuredContent.results.length, 0);
       await exec("el('goAgents').click();el('enableAgents').click()");
       await until("el('checkMcp').disabled");
@@ -375,6 +447,46 @@ app.once('browser-window-created', (_, win) => {
       );
       console.log(
         'Research, persistence, multi-book retrieval, grounded Q&A, MCP stdio, grants and revocation passed.',
+      );
+      await exec("el('ai').click()");
+      await until("el('assistant').open && !el('generate').disabled");
+      await exec("el('generate').click()");
+      await until(
+        "el('translationPreview').textContent.includes('آزمایشی')&&!el('readTranslation').disabled",
+      );
+      await exec("el('readTranslation').click()");
+      await until("document.querySelector('.translated-page') && !document.querySelector('.pdf')");
+      await exec("el('languageMode').value='both';el('languageMode').dispatchEvent(new Event('change'))");
+      await until(
+        "!!document.querySelector('.pdf-bilingual .pdf') && !!document.querySelector('.tr-line')",
+      );
+      await snap('pdfTranslation');
+      await exec(
+        "el('back').click();document.querySelector('[data-filter=all]').click();[...document.querySelectorAll('.book')].find(b=>b.title.includes('کاج')).click()",
+      );
+      await until("!!document.querySelector('#page article')");
+      await exec("el('languageMode').value='fa';el('languageMode').dispatchEvent(new Event('change'))");
+      await until("!!document.querySelector('#page article .tr-line')");
+      await exec("el('seek').value=1;el('seek').dispatchEvent(new Event('change'))");
+      await until("document.querySelector('h1 .tr-line')?.textContent==='ترجمهٔ ایجنت'");
+      await exec("el('ai').click()");
+      await until(
+        "el('assistant').open && !el('generate').disabled && el('generate').textContent.includes('ادامه')",
+      );
+      assert.equal(await exec("el('terms').value"), 'sun = خورشید');
+      malformed = true;
+      await exec("el('generate').click()");
+      await until("el('job').textContent.includes('تطابق')");
+      assert.equal(await exec("el('answer').value"), 'ترجمهٔ ایجنت');
+      malformed = false;
+      await exec("el('generate').click()");
+      await until("el('generate').disabled && el('generate').textContent.includes('کامل')");
+      await exec("el('readTranslation').click()");
+      await until("document.querySelector('p .tr-line')?.textContent.includes('آزمایشی')");
+      assert.equal(await exec("document.querySelector('h1 .tr-line').textContent"), 'ترجمهٔ ایجنت');
+      console.log('Malformed responses were rejected. API resumed without overwriting MCP content.');
+      console.log(
+        'Translation tests passed for API, manual edit, MCP writes, persistence, conflicts, revocation, EPUB and PDF.',
       );
       assert.deepEqual(exceptions, []);
       console.log('SMOKE PASS');

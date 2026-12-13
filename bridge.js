@@ -22,7 +22,7 @@ export function setupIndex(dir, profile, home) {
       const callback = waiting.get(ticket);
       waiting.delete(ticket);
       if (!callback) return;
-      if (error) callback.reject(Error('عملیات نمایه انجام نشد. فضای آزاد دستگاه را بررسی کنید.'));
+      if (error) callback.reject(Error(error));
       else callback.resolve(value);
     });
     instance.on('error', () => {});
