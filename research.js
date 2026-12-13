@@ -1,3 +1,4 @@
+import { setupPreferences } from './preferences.js';
 import { openDocument } from './books.js';
 import { normalize, passages } from './passages.js';
 import { markdown } from './assistant.js';
@@ -65,40 +66,35 @@ export function setupResearch({ $, db, books, read, assistant, node, notify, fa,
   const book = (id) => books.find((b) => b.id === id);
   const embed = encoder(),
     safe = (action) => guard(notify, action);
-  const tabs = { tabFind: 'discover', tabSources: 'sources', tabAgents: 'agents' };
-  function tab(name) {
-    $('shelfView').hidden = true;
-    $('research').hidden = false;
-    $('openResearch').classList.add('selected');
-    for (const [id, panel] of Object.entries(tabs)) {
-      $(id).classList.toggle('selected', id === name);
-      $(id).setAttribute('aria-pressed', String(id === name));
-      $(panel).hidden = id !== name;
-    }
-    $('researchScroll').scrollTop = 0;
-    refresh();
-    if (name === 'tabSources') drawRows();
-    if (name === 'tabFind') $('researchQuery').focus();
-  }
+  const prefs = setupPreferences({
+    $,
+    node,
+    notify,
+    assistant,
+    index,
+    refresh,
+    drawRows,
+    providers: safe(providers),
+  });
   function hide() {
-    $('research').hidden = true;
-    $('shelfView').hidden = false;
-    $('openResearch').classList.remove('selected');
+    prefs.exit('shelfView');
   }
-  const find = () => tab('tabFind');
+  function find() {
+    prefs.exit('research');
+    $('researchScroll').scrollTop = 0;
+    $('researchQuery').focus();
+  }
   function open(b) {
-    $('sourceFilter').value = b?.title || '';
-    tab(b || !state.items.some((i) => i.pieces) ? 'tabSources' : 'tabFind');
+    if (!b) return find();
+    if (item(b.id)?.pieces) {
+      find();
+      $('searchSource').value = b.id;
+      clearHits();
+    } else prefs.settings('sources', b.title);
   }
-  $('openResearch').onclick = () => open();
-  for (const name in tabs) $(name).onclick = () => tab(name);
+  $('openResearch').onclick = find;
   $('goFind').onclick = find;
-  $('goAgents').onclick = () => tab('tabAgents');
-  $('pickBooks').onclick = $('moreSources').onclick = () => {
-    $('sourceFilter').value = '';
-    tab('tabSources');
-  };
-  $('sourceFilter').oninput = drawRows;
+  $('sourceFilter').oninput = $('sourceMode').onchange = drawRows;
 
   function refresh() {
     const available = state.items.filter((i) => i.pieces && book(i.id));
@@ -128,8 +124,10 @@ export function setupResearch({ $, db, books, read, assistant, node, notify, fa,
     if (!$('excerpts').childElementCount && !searching)
       $('researchStatus').textContent = available.length
         ? 'با پرسش فارسی، متن انگلیسی را هم جست‌وجو کنید.'
-        : 'ابتدا از بخش منابع، یک کتاب را آماده کنید.';
+        : 'برای شروع، یک کتاب را برای جست‌وجوی آفلاین آماده کنید.';
     $('runQuery').disabled = !available.length || searching;
+    $('moreSources').hidden = !!available.length;
+    $('goFind').disabled = !available.length;
   }
   async function change(request) {
     state = await index(request);
@@ -231,6 +229,7 @@ export function setupResearch({ $, db, books, read, assistant, node, notify, fa,
       description = node('span'),
       title = node('strong', '', b.title);
     cover.alt = '';
+    cover.loading = 'lazy';
     cover.src = b.cover;
     title.dir = 'auto';
     title.title = b.title;
@@ -269,17 +268,22 @@ export function setupResearch({ $, db, books, read, assistant, node, notify, fa,
       );
     else if (i.pieces)
       top.append(
-        control('جست‌وجو', () => {
-          find();
-          $('searchSource').value = id;
-          clearHits();
-        }),
+        control(
+          'جست‌وجو',
+          () => {
+            find();
+            $('searchSource').value = id;
+            clearHits();
+          },
+          'tint search-again',
+        ),
       );
     const grants = node('div', 'r-grants');
     function permission(key, label) {
       const el = tick(label, i[key], async (value) => {
         await change({ action: 'grant', id, key, value });
-        drawRow(b);
+        if (key === 'shared' && $('sourceMode').value !== 'all') drawRows();
+        else drawRow(b);
         if (value && key !== 'shared') await sync(id, key);
       });
       el.firstChild.dataset.grant = key;
@@ -311,6 +315,8 @@ export function setupResearch({ $, db, books, read, assistant, node, notify, fa,
     const list = document.createDocumentFragment();
     for (const b of [...books].sort((a, b) => b.added - a.added)) {
       if (!searchKey(b.title + ' ' + b.author).includes(filter)) continue;
+      const mode = $('sourceMode').value;
+      if (mode !== 'all' && !!item(b.id)?.shared !== (mode === 'shared')) continue;
       const el = node('div', 'r-source');
       el.dataset.id = b.id;
       rows.set(b.id, { el });
@@ -328,7 +334,7 @@ export function setupResearch({ $, db, books, read, assistant, node, notify, fa,
       await change({ action: 'remove', id });
       failed.delete(id);
       clearHits();
-      if (book(id)) drawRow(book(id));
+      if (book(id)) drawRows();
     } finally {
       removing.delete(id);
     }
@@ -468,7 +474,7 @@ export function setupResearch({ $, db, books, read, assistant, node, notify, fa,
     updateAsk();
   }
   $('askService').onchange = updateAsk;
-  $('settings').addEventListener('close', safe(providers));
+
   $('ask').onclick = safe(async () => {
     if (asking) return window.luma.stop();
     const provider = $('askService').value;
@@ -590,7 +596,7 @@ export function setupResearch({ $, db, books, read, assistant, node, notify, fa,
       if (revision === version) $('researchStatus').textContent = error.message;
     } finally {
       searching = false;
-      $('runQuery').disabled = false;
+      $('runQuery').disabled = $('searchSource').options.length < 2;
     }
   });
   $('enableAgents').onchange = safe(async () => {
@@ -688,8 +694,8 @@ export function setupResearch({ $, db, books, read, assistant, node, notify, fa,
       await sync(i.id, 'highlights');
     }
     initialized = true;
-    if (!$('sources').hidden) drawRows();
+    if (!$('settings').hidden) drawRows();
     pump();
   });
-  return { init, open, hide, find, sync, remove, hasIndex: (id) => !!item(id)?.pieces };
+  return { init, open, hide, find, sync, remove, back: prefs.back, hasIndex: (id) => !!item(id)?.pieces };
 }

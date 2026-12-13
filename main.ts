@@ -161,7 +161,11 @@ handle('generate', (id: string, task: string, text: string) => {
 handle('stop', () => job?.abort());
 
 const indexDir = __dirname.replace(/app\.asar([\\/])dist$/, 'app.asar.unpacked$1dist');
-const indexRequest = require('./bridge.cjs').setupIndex(indexDir, app.getPath('userData'));
+const indexRequest = require('./bridge.cjs').setupIndex(
+  indexDir,
+  app.getPath('userData'),
+  app.getPath('home'),
+);
 handle('index', indexRequest);
 
 function createWindow() {

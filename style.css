@@ -22,23 +22,12 @@
   overflow-y: auto;
   gap: clamp(12px, 4vh, 36px);
 }
-#rail:has(#openResearch.selected) #categories button.selected {
-  background: transparent;
-  color: var(--muted);
-  font-weight: 550;
-}
-#rail #openResearch {
-  margin-top: 12px;
-}
-#rail:has(#openResearch.selected) #categories button.selected:hover {
-  background: var(--tint);
-}
+
 #research {
   --inset: clamp(18px, 3vw, 46px);
 }
 .research-head,
 .r-line,
-.research-tabs,
 .r-field,
 .r-switch,
 .r-grants,
@@ -57,9 +46,7 @@
   border-bottom: 1px solid var(--line);
   background: var(--card);
 }
-.research-tabs {
-  gap: 4px;
-}
+
 #researchScroll {
   overflow: auto;
   scrollbar-gutter: stable;
@@ -235,9 +222,7 @@
 #researchForm .r-line {
   justify-content: flex-start;
 }
-#moreSources {
-  margin-inline-start: auto;
-}
+
 #research #researchStatus {
   margin: 18px 4px;
 }
@@ -267,13 +252,7 @@
   .research-head {
     padding: 15px;
   }
-  .research-tabs button {
-    font-size: 14px;
-    padding: 7px 10px;
-  }
-  .research-tabs svg {
-    display: none;
-  }
+
   .r-box,
   .r-source,
   .r-lead {
@@ -282,27 +261,12 @@
   #rail button {
     font-size: 14px;
   }
-  #research .r-grants {
-    gap: 10px;
-    font-size: 14px;
-  }
+
   #researchScroll {
     padding: 18px;
   }
 }
-@media (max-height: 700px) {
-  #rail {
-    gap: 12px;
-    padding-block: 16px;
-  }
-  #rail button {
-    min-height: 37px;
-    margin-bottom: 1px;
-  }
-  #rail hr {
-    margin-block: 9px;
-  }
-}
+
 @font-face {
   font-family: Vazir;
   src: url(arabic.woff2);
@@ -1409,5 +1373,492 @@ footer {
   }
   #sidebar header button {
     font-size: 13px;
+  }
+}
+/* Common navigation for the shelf, research and preferences */
+#library:not([data-view='shelfView']):has(#manage.selected, #openResearch.selected)
+  #categories
+  [data-filter].selected {
+  color: var(--muted);
+  background: none;
+  font-weight: 550;
+}
+#library #rail .selected:hover,
+#library #rail [data-filter]:hover {
+  background: var(--tint);
+}
+#sourceMode {
+  background: var(--card);
+  border: 1px solid var(--line);
+  font-size: 14px;
+}
+#settings .r-filter .find {
+  min-width: 170px;
+}
+#settings .r-filter input {
+  width: 100%;
+}
+#rail #openResearch {
+  margin: 0 0 5px;
+}
+#rail .bottom {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+#rail #manage {
+  font-size: clamp(13px, 1.22vw, 15px);
+  gap: 10px;
+  padding-inline: 9px;
+}
+#library.from-reader {
+  grid-template-columns: 1fr;
+}
+.from-reader #rail,
+.from-reader #goFind,
+.from-reader .r-title > button.search-again {
+  display: none;
+}
+#research,
+#settings {
+  --inset: clamp(18px, 3vw, 46px);
+}
+#settings .research-head,
+#research .research-head {
+  padding: 18px var(--inset);
+  min-height: 80px;
+}
+.pref-caption,
+#prefNav,
+.pref-title,
+.app-badge,
+.agent-row,
+.access-band,
+.source-stats,
+.client-head,
+.secret-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pref-caption {
+  gap: 6px;
+}
+.pref-caption h2,
+.research-head h2 {
+  font-size: 21px;
+  white-space: nowrap;
+  letter-spacing: -0.4px;
+}
+#leaveSettings {
+  padding: 8px;
+  margin-inline-start: -8px;
+}
+#prefNav {
+  padding: 4px;
+  gap: 3px;
+  background: var(--bg);
+  border-radius: 13px;
+  border: 1px solid var(--line);
+}
+#prefNav button {
+  font-size: 14px;
+  min-height: 34px;
+  padding: 5px 13px;
+  color: var(--muted);
+}
+#prefNav .selected {
+  background: var(--card);
+  color: var(--accent);
+  box-shadow: 0 1px 5px #0f433015;
+}
+#prefScroll {
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: 26px var(--inset) 60px;
+  overflow-anchor: none;
+}
+#settings section {
+  max-width: 828px;
+  margin: 0 auto;
+}
+#settings section + section {
+  padding-top: 28px;
+}
+.pref-title {
+  margin: 0 3px 14px;
+  gap: 13px;
+}
+.pref-title h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.pref-title h3 bdi {
+  font-size: 14px;
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--muted);
+}
+.pref-title p,
+#settings small,
+#settings .hint {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.9;
+}
+.pref-title p {
+  margin-top: 2px;
+}
+.pref-title > svg {
+  box-sizing: content-box;
+  background: var(--tint);
+  color: var(--accent);
+  border-radius: 13px;
+  padding: 11px;
+  width: 21px;
+  height: 21px;
+}
+#settings .r-box {
+  margin-bottom: 0;
+  border-radius: 18px;
+  box-shadow: 0 3px 11px #123b2904;
+}
+#settings .r-link,
+#getKey {
+  color: var(--accent);
+  font-weight: 620;
+  font-size: 14px;
+  padding-inline: 6px;
+}
+#settings button svg {
+  width: 17px;
+  height: 17px;
+}
+#settings .r-link,
+#settings .link {
+  min-height: 34px;
+}
+#serviceChoices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+  min-height: 68px;
+}
+#serviceChoices button {
+  border: 1px solid var(--line);
+  flex-direction: column;
+  gap: 2px;
+  align-items: stretch;
+  text-align: center;
+  padding: 9px 5px;
+  border-radius: 13px;
+}
+#serviceChoices bdi {
+  font-size: 15px;
+  font-weight: 720;
+}
+#serviceChoices span {
+  font-size: 12px;
+  color: var(--muted);
+}
+#serviceChoices [aria-pressed='true'] {
+  background: var(--tint);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+#serviceChoices .connected span {
+  color: var(--accent);
+}
+#serviceChoices .connected span:before {
+  content: '';
+  display: inline-block;
+  background: var(--accent);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-inline-end: 6px;
+}
+.secret-field,
+#settings #model {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 11px;
+  margin: 5px 0;
+  padding-inline: 12px;
+  min-height: 45px;
+}
+#settings #model {
+  width: 100%;
+  margin-bottom: 9px;
+}
+.secret-field:focus-within {
+  border-color: var(--accent);
+}
+.secret-field input {
+  padding: 7px 0;
+  flex: 1;
+  background: none;
+  border: 0;
+  outline: 0;
+}
+.secret-field input::placeholder {
+  text-align: right;
+}
+#revealKey {
+  padding: 6px;
+  min-height: 32px;
+  color: var(--muted);
+}
+#revealKey[aria-pressed='false'] svg:last-child,
+#revealKey[aria-pressed='true'] svg:first-child {
+  display: none;
+}
+#showModel[aria-expanded='true'] svg {
+  transform: rotate(-90deg);
+}
+#account .r-check {
+  font-size: 14px;
+}
+#keyLabel {
+  font-weight: 660;
+  font-size: 14px;
+}
+#account .form-actions {
+  justify-content: flex-start;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 12px;
+}
+#connection {
+  margin-inline-start: auto;
+}
+#connection.danger {
+  color: var(--danger);
+}
+#account[inert] {
+  opacity: 0.65;
+}
+#settings .agent-card {
+  padding: 0;
+  overflow: hidden;
+}
+.agent-card > div,
+.agent-card > p,
+.agent-card > details {
+  padding-inline: 24px;
+}
+.access-band,
+.source-stats {
+  background: linear-gradient(120deg, var(--card), var(--tint));
+  padding-block: 18px;
+  justify-content: space-between;
+}
+.access-band small,
+.source-stats small {
+  display: block;
+}
+.access-band .r-switch {
+  color: var(--accent);
+  font-weight: 670;
+  min-width: 122px;
+}
+.check-line {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.check-line .hint {
+  flex: 1;
+  min-width: 130px;
+}
+.client-head {
+  padding-top: 16px;
+  justify-content: space-between;
+}
+#clientList {
+  min-height: 207px;
+  margin-top: 8px;
+}
+.agent-row {
+  min-height: 69px;
+  gap: 13px;
+}
+.agent-row + .agent-row {
+  border-top: 1px solid var(--line);
+}
+.agent-row bdi {
+  font-weight: 660;
+}
+.agent-row small {
+  margin-inline-start: auto;
+}
+.agent-row[data-status='configured'] small {
+  color: var(--accent);
+}
+.agent-row[data-status='outdated'] small {
+  color: var(--fg);
+}
+.agent-row button {
+  min-width: 126px;
+}
+.agent-row .unlink {
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.agent-row .unlink:hover {
+  color: var(--danger);
+  background: var(--bg);
+}
+.app-badge {
+  font: 650 17px/1 monospace;
+  border-radius: 12px;
+  width: 38px;
+  height: 38px;
+  justify-content: center;
+  flex-shrink: 0;
+  background: #e4edf9;
+  color: #2c4f84;
+}
+[data-client='claude'] .app-badge {
+  background: #ffeadc;
+  color: #9e4b22;
+  font-size: 25px;
+}
+[data-client='antigravity'] .app-badge {
+  background: #ece6f7;
+  color: #61489b;
+}
+#manual {
+  border-top: 1px solid var(--line);
+  margin-top: 5px;
+  padding-block: 14px;
+  background: var(--bg);
+}
+#manual[open] summary,
+.example-card[open] summary {
+  margin-bottom: 12px;
+}
+#manual summary,
+.example-card summary {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+#settings .example-card {
+  margin-top: 12px;
+  padding: 14px 24px;
+}
+#settings #configText {
+  background: var(--card);
+}
+#example {
+  margin-bottom: 10px;
+}
+.source-stats > div {
+  margin-inline-end: auto;
+}
+#settings .r-source {
+  border-radius: 15px;
+  margin-bottom: 10px;
+  padding: 14px 18px;
+}
+.r-title img {
+  background: var(--bg);
+}
+#settings .r-title strong {
+  font-size: 16px;
+  text-align: right;
+}
+.r-source .r-grants {
+  font-size: 14px;
+  padding-top: 9px;
+  margin-top: 10px;
+}
+.r-source .danger {
+  font-size: 13px;
+  color: var(--muted);
+}
+.r-source .danger:hover {
+  color: var(--danger);
+}
+.r-filter {
+  margin-top: 18px;
+}
+#researchFeedback {
+  margin: 6px 0;
+}
+#research .r-lead {
+  background: linear-gradient(130deg, var(--card), var(--tint));
+  padding: clamp(16px, 3vw, 32px);
+}
+#research .r-lead h1 {
+  font-size: 26px;
+}
+#research .r-field {
+  margin-block: 18px 14px;
+}
+#research .r-lead select {
+  background: var(--card);
+}
+#research .r-hit:has(:checked) {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+@media (max-width: 1020px) {
+  #settings .research-head {
+    gap: 8px;
+    padding: 13px 15px;
+    min-height: 70px;
+  }
+  #prefNav button {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+  .pref-caption h2 {
+    font-size: 17px;
+  }
+  .agent-card > div,
+  .agent-card > p,
+  .agent-card > details {
+    padding-inline: 15px;
+  }
+  #prefScroll {
+    padding: 18px 16px 54px;
+  }
+  #settings .r-grants {
+    gap: 10px;
+  }
+  #settings .r-line {
+    gap: 8px;
+  }
+  .agent-row button {
+    min-width: 104px;
+  }
+  .agent-row {
+    gap: 9px;
+  }
+  #serviceChoices {
+    gap: 6px;
+  }
+  #rail #manage {
+    padding-inline: 6px;
+    gap: 6px;
+  }
+  #settings .r-title button,
+  #settings button {
+    font-size: 14px;
+  }
+}
+@media (max-height: 700px) {
+  #rail {
+    gap: 12px;
+    padding-block: 14px;
+  }
+  #rail button {
+    min-height: 36px;
+    margin-bottom: 2px;
+  }
+  #rail hr {
+    margin-block: 7px;
   }
 }

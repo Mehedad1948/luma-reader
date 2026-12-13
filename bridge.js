@@ -1,15 +1,18 @@
+import { setupClients } from './clients.js';
+export { setupClients };
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { Worker } from 'node:worker_threads';
 import { join } from 'node:path';
 
-export function setupIndex(dir, profile) {
+export function setupIndex(dir, profile, home) {
   const file = join(profile, 'research-e5-v1.sqlite');
   const config = {
     command: process.execPath,
     args: [join(dir, 'server.cjs'), file],
     env: { ELECTRON_RUN_AS_NODE: '1' },
   };
+  const clients = setupClients(home, config);
   let worker,
     ticket = 0;
   const waiting = new Map();
@@ -33,6 +36,7 @@ export function setupIndex(dir, profile) {
   }
   return async (request) => {
     if (request.action === 'config') return config;
+    if (request.action === 'client') return clients(request);
     if (request.action === 'test') {
       const client = new Client({ name: 'luma-check', version: LUMA_VERSION });
       const transport = new StdioClientTransport({ ...config, stderr: 'ignore' });

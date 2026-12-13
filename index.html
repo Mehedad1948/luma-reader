@@ -16,7 +16,10 @@
       <aside id="rail">
         <div class="brand"><img src="icon.png" alt="" />لوما</div>
         <nav id="categories">
-          <button data-filter="all" class="selected"><i data-icon="Library"></i>همهٔ کتاب‌ها</button>
+          <button aria-current="page" data-filter="all" class="selected">
+            <i data-icon="Library"></i>همهٔ کتاب‌ها
+          </button>
+          <button id="openResearch"><i data-icon="ScanText"></i>پژوهش</button>
           <button data-filter="reading"><i data-icon="BookOpen"></i>در حال مطالعه</button>
           <button data-filter="star"><i data-icon="Heart"></i>علاقه‌مندی‌ها</button>
           <button data-filter="finished"><i data-icon="CircleCheck"></i>تمام‌شده‌ها</button>
@@ -24,9 +27,8 @@
           <button data-filter="EPUB"><i data-icon="Book"></i>EPUB</button>
           <button data-filter="PDF"><i data-icon="FileText"></i>PDF</button>
         </nav>
-        <button id="openResearch"><i data-icon="ScanText"></i>پژوهش</button>
         <div class="bottom">
-          <button id="manage"><i data-icon="Sparkles"></i>اتصال هوش مصنوعی</button>
+          <button id="manage"><i data-icon="Settings"></i>تنظیمات هوش مصنوعی</button>
           <button class="theme"><i data-icon="Moon"></i>تغییر پوسته</button>
         </div>
       </aside>
@@ -76,14 +78,10 @@
       <main id="research" hidden>
         <header class="research-head">
           <h2>پژوهش</h2>
-          <div class="research-tabs">
-            <button id="tabFind" aria-controls="discover"><i data-icon="Search"></i>جست‌وجو</button>
-            <button id="tabSources" aria-controls="sources"><i data-icon="Library"></i>منابع</button>
-            <button id="tabAgents" aria-controls="agents"><i data-icon="Cable"></i>اتصال به ایجنت</button>
-          </div>
+          <button id="tabSources" class="tint"><i data-icon="Library"></i>مدیریت منابع</button>
         </header>
         <div id="researchScroll">
-          <section id="discover" hidden>
+          <section id="discover">
             <div class="r-lead">
               <div class="eyebrow"><i data-icon="ScanText"></i>جست‌وجوی آفلاین</div>
               <h1>دنبال چه می‌گردید؟</h1>
@@ -106,11 +104,15 @@
                     <option value="hybrid">معنایی و واژه‌ای</option>
                     <option value="literal">عبارت دقیق</option>
                   </select>
-                  <button type="button" class="r-link" id="moreSources">مدیریت منابع</button>
                 </div>
               </form>
             </div>
-            <p class="hint" id="researchStatus" role="status"></p>
+            <div class="r-line" id="researchFeedback">
+              <p class="hint" id="researchStatus" role="status"></p>
+              <button type="button" class="primary" id="moreSources" hidden>
+                انتخاب کتاب <i data-icon="ChevronLeft"></i>
+              </button>
+            </div>
             <div id="askBar" hidden class="r-box">
               <div class="r-line">
                 <strong>پاسخ با استناد به منابع</strong
@@ -122,19 +124,167 @@
             </div>
             <div id="excerpts"></div>
           </section>
-          <section id="sources" hidden>
-            <div class="r-box r-banner">
+        </div>
+      </main>
+      <main id="settings" hidden aria-labelledby="prefTitle">
+        <header class="research-head">
+          <div class="pref-caption">
+            <button id="leaveSettings" title="بازگشت" aria-label="بازگشت">
+              <i data-icon="ArrowRight"></i>
+            </button>
+            <h2 id="prefTitle">تنظیمات هوش مصنوعی</h2>
+          </div>
+          <nav id="prefNav" aria-label="رفتن به بخش تنظیمات">
+            <button data-go="providersPane" aria-controls="providersPane">سرویس‌ها</button>
+            <button data-go="agents" aria-controls="agents">اتصال MCP</button>
+            <button data-go="sources" aria-controls="sources">دسترسی منابع</button>
+          </nav>
+        </header>
+        <div id="prefScroll">
+          <section id="providersPane" aria-labelledby="providerTitle">
+            <div class="pref-title">
+              <i data-icon="Sparkles"></i>
+              <div>
+                <h3 id="providerTitle">سرویس هوش مصنوعی</h3>
+                <p>برای ترجمه، خلاصه‌سازی و پاسخ به پرسش‌ها، سرویس دلخواهتان را انتخاب کنید.</p>
+              </div>
+            </div>
+            <form id="account" class="r-box">
+              <select id="provider" class="providers" aria-label="سرویس" hidden></select>
+              <div id="serviceChoices" role="group" aria-label="انتخاب سرویس"></div>
               <div class="r-line">
-                <strong id="indexCount"></strong><button id="pauseIndex" class="tint"></button>
+                <label for="secret" id="keyLabel">کلید شخصی API</label
+                ><button type="button" class="link" id="getKey">
+                  دریافت کلید <i data-icon="ExternalLink"></i>
+                </button>
+              </div>
+              <div class="secret-field">
+                <input
+                  type="password"
+                  dir="ltr"
+                  id="secret"
+                  autocomplete="off"
+                  spellcheck="false"
+                  required
+                  placeholder="کلید را اینجا بچسبانید"
+                />
+                <button
+                  type="button"
+                  id="revealKey"
+                  aria-pressed="false"
+                  title="نمایش کلید"
+                  aria-label="نمایش کلید"
+                >
+                  <i data-icon="Eye"></i><i data-icon="EyeOff"></i>
+                </button>
+              </div>
+              <div class="r-line">
+                <label class="r-check"
+                  ><input type="checkbox" id="remember" checked />ذخیرهٔ امن روی این دستگاه</label
+                >
+                <button
+                  type="button"
+                  id="showModel"
+                  aria-expanded="false"
+                  aria-controls="model"
+                  class="r-link"
+                >
+                  تنظیم مدل <i data-icon="ChevronLeft"></i>
+                </button>
+              </div>
+              <input id="model" dir="ltr" aria-label="نام مدل" hidden />
+              <p class="hint">
+                برای آزمایش، یک پیام کوتاه به سرویس انتخابی فرستاده می‌شود و ممکن است هزینه داشته باشد.
+              </p>
+              <div class="r-line form-actions">
+                <button id="connect" class="primary">آزمایش و اتصال</button
+                ><button type="button" class="danger" id="forget" hidden>حذف کلید</button>
+                <span id="connection" role="status"></span>
+              </div>
+            </form>
+          </section>
+          <section id="agents" aria-labelledby="agentTitle">
+            <div class="pref-title">
+              <i data-icon="Cable"></i>
+              <div>
+                <h3 id="agentTitle">اتصال به ایجنت‌ها <bdi>MCP</bdi></h3>
+                <p>اتصال محلی است. ایجنت ممکن است متن دریافتی را برای سرویس ابری خود بفرستد.</p>
+              </div>
+            </div>
+            <div class="r-box agent-card">
+              <div class="access-band">
+                <div><strong>دسترسی به کتابخانه</strong><small id="grants"></small></div>
+                <label class="r-switch"
+                  ><input
+                    type="checkbox"
+                    role="switch"
+                    aria-label="دسترسی ایجنت‌ها"
+                    id="enableAgents" /><span id="accessState"></span
+                ></label>
+              </div>
+              <div class="r-line check-line">
+                <button class="tint" id="checkMcp" disabled>
+                  <i data-icon="CircleCheck"></i>آزمایش اتصال
+                </button>
+                <span class="hint" id="testResult" role="status"></span>
+                <button class="r-link" id="pickBooks">
+                  انتخاب کتاب‌ها <i data-icon="ChevronLeft"></i>
+                </button>
+              </div>
+              <div class="client-head">
+                <strong>برنامه‌های مقصد</strong
+                ><button id="refreshClients" class="r-link" title="بررسی دوباره">
+                  <i data-icon="RefreshCw"></i>بررسی دوباره
+                </button>
               </div>
               <p class="hint">
-                هر کتاب را یک بار روی همین دستگاه آماده کنید. بعد از بستن لوما، کار در اجرای بعدی ادامه پیدا
-                می‌کند. کتاب‌ها پیش‌فرض خصوصی‌اند.
+                با یک کلیک، لوما به تنظیمات کاربری برنامه اضافه می‌شود. برای اعمال تغییر، برنامهٔ مقصد را
+                دوباره باز کنید.
               </p>
-              <div class="r-line">
-                <small id="dbSize"></small
-                ><button class="r-link" id="goAgents">تنظیمات اتصال <i data-icon="ChevronLeft"></i></button>
+              <div id="clientList" aria-live="polite"></div>
+              <details id="manual">
+                <summary>تنظیم دستی و برنامه‌های دیگر</summary>
+                <div class="r-line">
+                  <strong>راه‌اندازی در برنامهٔ مقصد</strong
+                  ><select id="mcpClient" dir="ltr" aria-label="برنامهٔ مقصد">
+                    <option>Codex</option>
+                    <option>Claude Code</option>
+                    <option>Antigravity</option>
+                    <option value="json">MCP · JSON</option>
+                  </select>
+                </div>
+                <p class="hint" id="guide"></p>
+                <pre dir="ltr" id="configText" tabindex="0"></pre>
+                <div class="r-line">
+                  <button class="primary" id="copyConfig"><i data-icon="Copy"></i>کپی تنظیمات</button
+                  ><small>این تنظیمات شامل مسیرهای شخصی دستگاه است.</small>
+                </div>
+              </details>
+            </div>
+            <details class="r-box example-card">
+              <summary>نمونهٔ پرسش برای ایجنت</summary>
+              <p id="example">
+                با ابزارهای لوما کتاب‌های در دسترس را فهرست کن. از اولین کتاب یک موضوع مهم پیدا کن و با
+                نقل‌قول کوتاه و ذکر فصل یا صفحه توضیح بده.
+              </p>
+              <button id="copyExample" class="tint"><i data-icon="Copy"></i>کپی پرسش</button>
+            </details>
+          </section>
+          <section id="sources" aria-labelledby="sourceTitle">
+            <div class="pref-title">
+              <i data-icon="Library"></i>
+              <div>
+                <h3 id="sourceTitle">منابع و دسترسی کتاب‌ها</h3>
+                <p>
+                  کتاب‌ها خصوصی‌اند. برای پژوهش آفلاین هر کتاب را یک بار آماده کنید. فقط کتاب‌های مجاز در
+                  دسترس همهٔ ایجنت‌های متصل قرار می‌گیرند.
+                </p>
               </div>
+            </div>
+            <div class="r-box source-stats">
+              <div><strong id="indexCount"></strong><small id="dbSize"></small></div>
+              <button id="pauseIndex" class="tint" hidden></button>
+              <button id="goAgents" class="r-link">تنظیمات MCP</button>
             </div>
             <div class="r-line r-filter">
               <label class="find"
@@ -146,63 +296,14 @@
                   placeholder="پیدا کردن کتاب…"
                   aria-label="فیلتر منابع"
               /></label>
+              <select id="sourceMode" aria-label="فیلتر دسترسی">
+                <option value="all">همهٔ کتاب‌ها</option>
+                <option value="shared">مجاز برای ایجنت‌ها</option>
+                <option value="private">خصوصی</option>
+              </select>
               <button id="goFind" class="primary">جست‌وجو در منابع</button>
             </div>
             <div id="sourceRows"></div>
-          </section>
-          <section id="agents" hidden>
-            <div class="r-box r-banner">
-              <div class="r-line">
-                <strong>دسترسی محلی با MCP</strong
-                ><label class="r-switch"
-                  ><input type="checkbox" id="enableAgents" role="switch" /><span id="accessState"></span
-                ></label>
-              </div>
-              <p class="hint">
-                فقط کتاب‌های مجاز از طریق لوما در دسترس‌اند، حتی وقتی برنامه بسته است. ایجنت ممکن است متن
-                دریافتی را برای سرویس ابری خود بفرستد.
-              </p>
-              <div class="r-line">
-                <small id="grants"></small
-                ><button class="r-link" id="pickBooks">
-                  انتخاب کتاب‌ها <i data-icon="ChevronLeft"></i>
-                </button>
-              </div>
-            </div>
-            <div class="r-box">
-              <div class="r-line">
-                <strong>آزمایش سرور محلی</strong
-                ><button class="tint" id="checkMcp"><i data-icon="CircleCheck"></i>آزمایش اتصال</button>
-              </div>
-              <p id="testResult" role="status" class="hint"></p>
-            </div>
-            <div class="r-box">
-              <div class="r-line">
-                <strong>راه‌اندازی در برنامهٔ مقصد</strong
-                ><select id="mcpClient" dir="ltr" aria-label="برنامهٔ مقصد">
-                  <option>Codex</option>
-                  <option>Claude Code</option>
-                  <option>Antigravity</option>
-                  <option value="json">MCP · JSON</option>
-                </select>
-              </div>
-              <p class="hint" id="guide"></p>
-              <pre dir="ltr" id="configText" tabindex="0"></pre>
-              <div class="r-line">
-                <button class="primary" id="copyConfig"><i data-icon="Copy"></i>کپی تنظیمات</button
-                ><small>پس از تغییر مسیر برنامه، دوباره کپی کنید.</small>
-              </div>
-            </div>
-            <div class="r-box">
-              <div class="r-line">
-                <strong>اولین پرسش را امتحان کنید</strong
-                ><button id="copyExample" class="tint">کپی پرسش</button>
-              </div>
-              <p id="example">
-                با ابزارهای لوما کتاب‌های در دسترس را فهرست کن. از اولین کتاب یک موضوع مهم پیدا کن و با
-                نقل‌قول کوتاه و ذکر فصل یا صفحه توضیح بده.
-              </p>
-            </div>
           </section>
         </div>
       </main>
@@ -292,41 +393,6 @@
         <button class="close" title="بستن"><i data-icon="X"></i></button>
       </header>
       <div id="inside"></div>
-    </dialog>
-    <dialog id="settings">
-      <header>
-        <h2>اتصال هوش مصنوعی</h2>
-        <button class="close" title="بستن"><i data-icon="X"></i></button>
-      </header>
-      <form id="account">
-        <label>سرویس<select class="providers" id="provider"></select></label>
-        <div class="row">
-          <span id="connection"></span><button type="button" class="link" id="getKey">دریافت کلید ↗</button>
-        </div>
-        <label
-          >کلید شخصی API<input
-            type="password"
-            dir="ltr"
-            id="secret"
-            autocomplete="off"
-            required
-            placeholder="کلید را اینجا بچسبانید"
-        /></label>
-        <details>
-          <summary>تنظیم مدل</summary>
-          <input id="model" dir="ltr" aria-label="نام مدل" />
-        </details>
-        <label class="check"
-          ><input type="checkbox" id="remember" checked />یادآوری امن روی این دستگاه</label
-        >
-        <span class="hint"
-          >آزمایش اتصال یک پیام کوتاه به سرویس انتخابی می‌فرستد و ممکن است از اعتبارتان کم کند.</span
-        >
-        <div class="row">
-          <button id="connect" class="primary">آزمایش و اتصال</button
-          ><button type="button" class="danger" id="forget">حذف کلید از دستگاه</button>
-        </div>
-      </form>
     </dialog>
     <dialog id="assistant" aria-labelledby="assistantTitle">
       <header>

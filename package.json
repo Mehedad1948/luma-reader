@@ -4,11 +4,11 @@
   "description": "A personal Persian and English EPUB and PDF library",
   "author": "Luma contributors",
   "license": "MIT",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "main": "dist/main.js",
   "scripts": {
-    "test": "npm run build && electron smoke.cjs",
+    "test": "npm run build && node --test clients.test.cjs && electron smoke.cjs",
     "build": "tsc && node build.mjs",
     "start": "npm run build && electron .",
     "package": "npm run build && electron-forge package",
@@ -25,12 +25,14 @@
     "electron": "45.7.0",
     "esbuild": "^0.27.0",
     "idb": "^8.0.0",
+    "jsonc-parser": "^3.3.1",
     "jszip": "^3.10.1",
     "lucide": "^0.563.0",
     "markdown-it": "^14.3.3",
     "onnxruntime-web": "^1.23.2",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^5.4.0",
+    "smol-toml": "^1.9.1",
     "typescript": "^5.9.0",
     "zod": "^4.6.7"
   }

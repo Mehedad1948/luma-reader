@@ -158,35 +158,88 @@ export function setupAI($, db, notify, current, showSummaries, onSummary) {
       select.replaceChildren(...services.map((s) => new Option(s.id + (s.connected ? ' ✓' : ''), s.id)));
       select.value = services.some((s) => s.id === id) ? id : services[0].id;
     }
+    drawChoices();
     updateForm();
+  }
+  function clearKey() {
+    $('secret').value = '';
+    $('secret').type = 'password';
+    $('revealKey').setAttribute('aria-pressed', 'false');
+    $('revealKey').title = 'نمایش کلید';
+    $('revealKey').setAttribute('aria-label', 'نمایش کلید');
   }
   function updateForm() {
     const service = services.find((s) => s.id === $('provider').value);
-    $('secret').value = '';
+    if (!service) return;
+    clearKey();
     $('model').value = service.model;
+    $('model').hidden = true;
+    $('showModel').setAttribute('aria-expanded', 'false');
+    $('keyLabel').textContent = service.connected ? 'جایگزینی کلید ' + service.id : 'کلید ' + service.id;
     $('forget').hidden = !service.connected;
     $('remember').checked = service.saved ?? true;
     $('connection').textContent = service.connected
       ? service.saved
         ? 'متصل · ذخیره روی دستگاه'
         : 'متصل · تا خروج از برنامه'
-      : 'کلید را از سایت سرویس بگیرید.';
+      : '';
+    $('connection').classList.remove('danger');
+    $('connect').textContent = service.connected ? 'آزمایش و جایگزینی' : 'آزمایش و اتصال';
+    for (const button of $('serviceChoices').children) {
+      button.setAttribute('aria-pressed', String(button.dataset.id === service.id));
+    }
+  }
+  function drawChoices() {
+    $('serviceChoices').replaceChildren(
+      ...services.map((service) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.id = service.id;
+        const title = document.createElement('bdi');
+        title.textContent = service.id;
+        const state = document.createElement('span');
+        state.textContent = service.connected ? 'متصل' : 'بدون کلید';
+        if (service.connected) button.classList.add('connected');
+        button.append(title, state);
+        button.onclick = () => {
+          if ($('provider').value === service.id) return;
+          $('provider').value = service.id;
+          updateForm();
+        };
+        return button;
+      }),
+    );
   }
   $('provider').onchange = updateForm;
+  $('revealKey').onclick = () => {
+    const reveal = $('secret').type === 'password';
+    $('secret').type = reveal ? 'text' : 'password';
+    $('revealKey').setAttribute('aria-pressed', String(reveal));
+    $('revealKey').title = reveal ? 'پنهان کردن کلید' : 'نمایش کلید';
+    $('revealKey').setAttribute('aria-label', $('revealKey').title);
+  };
+  $('showModel').onclick = () => {
+    $('model').hidden = !$('model').hidden;
+    $('showModel').setAttribute('aria-expanded', String(!$('model').hidden));
+    if (!$('model').hidden) $('model').focus();
+  };
   $('getKey').onclick = () => api.signup($('provider').value);
-  settings.onclose = () => {
-    $('secret').value = '';
-    if (assistant.open && !editing) loadDraft();
-  };
-  $('manage').onclick = $('configure').onclick = async () => {
-    await refresh(assistant.open ? $('engine').value : localStorage.engine);
-    settings.showModal();
-  };
+  async function prepare(inReader) {
+    await refresh(inReader ? $('engine').value : localStorage.engine);
+  }
+  function resume() {
+    assistant.showModal();
+    if (!editing) loadDraft();
+  }
+  function changed(connected) {
+    settings.dispatchEvent(new CustomEvent('servicesChanged', { detail: { connected } }));
+  }
   $('forget').onclick = async () => {
     try {
       const id = $('provider').value;
       await call(api.forget(id));
       await refresh(id);
+      changed(false);
       notify('کلید حذف شد.');
     } catch (error) {
       notify(error.message);
@@ -195,26 +248,22 @@ export function setupAI($, db, notify, current, showSummaries, onSummary) {
   $('account').onsubmit = async (e) => {
     e.preventDefault();
     const id = $('provider').value;
+    $('connection').classList.remove('danger');
     $('connection').textContent = 'در حال آزمایش…';
     $('account').inert = true;
     try {
       await call(api.connect(id, $('secret').value.trim(), $('model').value.trim(), $('remember').checked));
       localStorage.engine = id;
       await refresh(id);
-      settings.close();
+      $('account').inert = false;
+      changed(true);
       notify('اتصال به ' + id + ' برقرار شد.');
     } catch (error) {
       $('connection').textContent = error.message;
+      $('connection').classList.add('danger');
     } finally {
       $('account').inert = false;
     }
-  };
-  settings.oncancel = (e) => {
-    if ($('account').inert) e.preventDefault();
-  };
-  settings.querySelector('.close').onclick = () => {
-    if ($('account').inert) api.stop();
-    else settings.close();
   };
   async function openAssistant(mode, entry) {
     if (assistant.open) return;
@@ -455,7 +504,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary) {
       $('generate').textContent = partial ? 'ادامه' : $('answer').value ? 'تولید دوباره' : 'شروع';
     }
   };
-  return { listSummaries, summaries };
+  return { listSummaries, summaries, prepare, clearKey, resume };
 }
 
 function splitText(text, limit) {

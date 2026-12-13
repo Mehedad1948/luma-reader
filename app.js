@@ -2,6 +2,10 @@ import { setupResearch } from './research.js';
 import { openDB } from 'idb';
 import {
   createIcons,
+  Eye,
+  EyeOff,
+  ExternalLink,
+  RefreshCw,
   ScanText,
   Cable,
   Pencil,
@@ -41,6 +45,10 @@ import { setupAI } from './assistant.js';
 const $ = (id) => document.getElementById(id);
 const fa = (n) => n.toLocaleString('fa');
 const icons = {
+  Eye,
+  EyeOff,
+  ExternalLink,
+  RefreshCw,
   ScanText,
   Cable,
   Pencil,
@@ -247,10 +255,10 @@ document.ondrop = (e) => {
 };
 
 function setCollection(value) {
-  research.hide();
   collection = value;
-  for (const el of $('categories').querySelectorAll('button'))
+  for (const el of $('categories').querySelectorAll('[data-filter]'))
     el.classList.toggle('selected', el.dataset.filter === value);
+  research.hide();
 }
 function reset() {
   $('query').value = '';
@@ -408,7 +416,7 @@ function draw() {
     ? 'نتایج جست‌وجو'
     : collection === 'all'
       ? 'کتابخانهٔ من'
-      : $('categories').querySelector('.selected').textContent;
+      : $('categories').querySelector('[data-filter].selected').textContent;
   $('count').textContent = fa(subset.length) + ' کتاب';
   $('shelf').classList.toggle('rows', list);
   $('grid').classList.toggle('selected', !list);
@@ -775,6 +783,17 @@ $('highlight').onclick = () => {
 };
 document.onkeydown = (e) => {
   if (document.querySelector('dialog[open]')) return;
+  if (!$('settings').hidden) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      research.back();
+    } else if ((e.ctrlKey || e.metaKey) && ['KeyK', 'KeyF'].includes(e.code)) {
+      e.preventDefault();
+      $('pickBooks').click();
+      $('sourceFilter').focus();
+    }
+    return;
+  }
   if (e.ctrlKey || e.metaKey) {
     if (['KeyK', 'KeyF'].includes(e.code)) {
       e.preventDefault();

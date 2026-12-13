@@ -7,6 +7,10 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const profile = fs.mkdtempSync(path.join(app.getPath('temp'), 'luma-test-'));
 app.setPath('userData', profile);
+app.setPath('home', profile);
+assert.equal(app.getPath('home'), profile);
+process.env.CODEX_HOME = path.join(profile, '.codex');
+process.env.CLAUDE_CONFIG_DIR = profile;
 // Intercept all model calls in this process. No provider account is used.
 let calls = 0;
 global.fetch = async (url, options) => {
@@ -84,10 +88,10 @@ app.once('browser-window-created', (_, win) => {
       await exec("el('toc').click();el('ai').click()");
       await until("el('assistant').open && el('engine').options.length===4");
       await exec("el('configure').click()");
-      await until("el('settings').open");
+      await until("!el('settings').hidden && el('serviceChoices').children.length===4");
       await snap('settings');
       await exec("el('secret').value=crypto.randomUUID();el('connect').click()");
-      await until("!el('settings').open");
+      await until("el('settings').hidden && el('assistant').open");
       await exec("el('generate').click()");
       await until("el('answer').value.includes('آزمایشی') && !el('answer').disabled");
       await exec("el('assistant').close();el('summary').click()");
@@ -118,10 +122,12 @@ app.once('browser-window-created', (_, win) => {
       await until("el('answer').value.includes('3') && !el('answer').disabled");
       assert.equal(calls, 3);
       await exec("el('summaryOptions').click();el('configure').click()");
-      await until("el('settings').open && !el('forget').hidden");
+      await until("!el('settings').hidden && !el('forget').hidden");
       await exec("el('forget').click()");
       await until("el('forget').hidden");
-      await exec("el('settings').close();el('assistant').close();el('back').click();el('resume').click()");
+      await exec(
+        "el('leaveSettings').click();el('assistant').close();el('back').click();el('resume').click()",
+      );
       await until(
         "document.querySelector('#page article h1')?.textContent.includes('سنگ') && el('mark').classList.contains('on')",
       );
@@ -247,7 +253,9 @@ app.once('browser-window-created', (_, win) => {
       await until("el('summaryContent').textContent.includes('یادداشت من') && el('answer').hidden");
       assert.equal(calls, 3);
       await exec("el('assistant').close();el('back').click();el('openResearch').click()");
-      await until("!el('sources').hidden && el('sourceRows').children.length>=4");
+      assert(await exec("!el('research').hidden && el('settings').hidden"));
+      await exec("el('tabSources').click()");
+      await until("!el('settings').hidden && el('sourceRows').children.length>=4");
       await exec(
         "window.srcRow=()=>[...el('sourceRows').children].find(r=>r.querySelector('strong').textContent.includes('کاج'));srcRow().querySelector('button').click()",
       );
@@ -297,7 +305,36 @@ app.once('browser-window-created', (_, win) => {
       );
       await exec("el('goAgents').click();el('checkMcp').click()");
       await until("el('testResult').textContent.includes('برقرار شد')");
+      await until("el('clientList').children.length===3");
+      for (const client of ['codex', 'claude', 'antigravity']) {
+        const selector = "el('clientList').querySelector('[data-client=" + client + "]')";
+        assert.equal(await exec(selector + '.dataset.status'), 'available');
+        await exec(selector + ".querySelector('button').click()");
+        await until(selector + ".dataset.status==='configured'");
+      }
+      assert.equal(
+        JSON.parse(fs.readFileSync(path.join(profile, '.gemini/config/mcp_config.json'), 'utf8')).mcpServers
+          .luma.command,
+        process.execPath,
+      );
+      await exec("el('toast').hidePopover()");
       await snap('agents');
+      await exec(
+        "el('pickBooks').click(); el('sourceMode').value='shared';el('sourceMode').dispatchEvent(new Event('change'))",
+      );
+      assert.equal(await exec("el('sourceRows').children.length"), 1);
+      await exec("el('goAgents').click()");
+      await exec("el('manage').click()");
+      await snap('preferences');
+      win.setSize(840, 600);
+      await delay(400);
+      await exec("el('goAgents').click()");
+      await exec("document.querySelector('.theme').click()");
+      await snap('smallAgents');
+      await exec("document.querySelector('.theme').click()");
+      assert(await exec("el('prefScroll').scrollWidth===el('prefScroll').clientWidth"));
+      win.setSize(1260, 850);
+      await delay(300);
       await exec("el('pickBooks').click();srcRow().querySelector('[data-grant=shared]').click()");
       await until("!srcRow().querySelector('[data-grant=summaries]')");
       assert((await tool('get_passage', { passageId })).isError);
@@ -308,7 +345,7 @@ app.once('browser-window-created', (_, win) => {
       await client.close();
       await exec("window.luma.connect('NVIDIA',crypto.randomUUID(),'mock',false)");
       await exec(
-        "el('tabFind').click();el('researchQuery').value='سنگ';el('researchForm').requestSubmit()",
+        "el('openResearch').click();el('researchQuery').value='سنگ';el('researchForm').requestSubmit()",
       );
       await until("!el('askBar').hidden && !!el('excerpts').children.length");
       await snap('discover');
