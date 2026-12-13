@@ -11,9 +11,15 @@
 - کلیدهای چپ و راست به بخش بعد و قبل می‌روند. Escape پنجرهٔ باز را می‌بندد یا به کتابخانه برمی‌گردد.
 - خوانش صوتی به صدای محلی زبان متن نیاز دارد. PDF اسکن‌شده برای جست‌وجو و ترجمه به لایهٔ متنی نیاز دارد.
 
+## جست‌وجو در کتاب
+
+با دکمهٔ فهرست، نوار کناری را باز یا بسته کنید. در برگهٔ جست‌وجو، حالت «عبارت دقیق» هنگام تایپ نتیجه می‌دهد. در حالت «معنایی» پرسشی فارسی یا انگلیسی بنویسید، «کل کتاب» یا «این فصل» را انتخاب کنید و Enter بزنید. نتیجه‌ها بخش‌هایی از خود کتاب‌اند و با انتخاب هر کدام، محل آن در متن مشخص می‌شود. در PDFهایی که فهرست قابل استفاده دارند، فصل با مقصدهای سطح اول فهرست تعیین می‌شود. در بقیهٔ PDFها محدودهٔ کوچک‌تر همان صفحه است.
+
+جست‌وجوی معنایی با مدل چندزبانهٔ محلی اجرا می‌شود. آماده‌سازی اولیهٔ کتاب‌های بلند زمان می‌برد. نتیجه‌های اولیه حین پردازش نمایش داده می‌شوند و با «توقف» می‌توانید جست‌وجو را متوقف کنید. بردارهای ساخته‌شده روی دستگاه ذخیره و همراه کتاب حذف می‌شوند.
+
 ## دستیار
 
-در «اتصال هوش مصنوعی» سرویس را انتخاب و کلید شخصی خود را وارد کنید. برای استفادهٔ موقت، یادآوری کلید را خاموش کنید. آزمایش اتصال یک پیام کوتاه به همان سرویس می‌فرستد. درخواست‌ها ممکن است هزینه داشته باشند. برنامه با انتخاب «شروع» متن بخش EPUB یا صفحهٔ PDF انتخابی را برای خلاصه یا ترجمه به ارائه‌دهنده می‌فرستد. سرویس‌ها شامل NVIDIA، Gemini، DeepSeek و OpenAI هستند. امکان تغییر نام مدل در تنظیمات وجود دارد.
+در «اتصال هوش مصنوعی» سرویس را انتخاب و کلید شخصی خود را وارد کنید. برای استفادهٔ موقت، یادآوری کلید را خاموش کنید. آزمایش اتصال یک پیام کوتاه به همان سرویس می‌فرستد. درخواست‌ها ممکن است هزینه داشته باشند. دکمهٔ «خلاصهٔ این فصل» در نوار مطالعه، خلاصهٔ ذخیره‌شده را باز می‌کند. اگر خلاصه‌ای موجود نباشد و سرویس متصل باشد، متن فصل جاری برای خلاصه‌سازی به همان سرویس فرستاده می‌شود. دکمهٔ «ترجمه» امکان انتخاب بخش یا صفحه را می‌دهد. سرویس‌ها شامل NVIDIA، Gemini، DeepSeek و OpenAI هستند. امکان تغییر نام مدل در تنظیمات وجود دارد.
 
 کتاب‌ها، پیشرفت، نشانک‌ها، هایلایت‌ها و پیش‌نویس‌ها در IndexedDB نمایهٔ برنامه روی دستگاه هستند. کلیدها در صورت انتخاب یادآوری با Electron safeStorage در نمایهٔ کاربر ذخیره می‌شوند. حذف کتاب، نسخهٔ محلی و یادداشت‌ها و پیش‌نویس‌های مرتبط را حذف می‌کند. خروجی متنی دلخواه را پیش از حذف کتاب ذخیره کنید.
 
@@ -27,6 +33,8 @@ npm start
 npm test
 npm run make
 ```
+
+The first build downloads the pinned, quantized multilingual-e5-small model and tokenizer from [Xenova on Hugging Face](https://huggingface.co/Xenova/multilingual-e5-small) and verifies SHA-256 digests. The [original model](https://huggingface.co/intfloat/multilingual-e5-small) is MIT licensed. The installed app runs semantic retrieval locally in a worker using ONNX Runtime Web. The build reuses verified files under `dist/model`.
 
 The smoke test opens a temporary Electron profile, exercises both formats and simulates provider replies locally. The renderer uses PDF.js and a restricted EPUB renderer based on JSZip. EPUB presentation is reflowed using reader typography. It supports text, internal section links and local raster images. Fixed layout, scripted books, DRM, password-protected PDFs and OCR are outside this version. Imports are limited to 300 MiB per file.
 

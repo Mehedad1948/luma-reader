@@ -8,6 +8,9 @@ export function setupAI($, db, notify, current) {
     key = '',
     version = 0;
   let partial = null;
+  let task = 'translate';
+  let summaryRange;
+  let opening = 0;
   async function call(promise) {
     const response = await promise;
     if (response?.error || !response) throw Error(response?.error || 'اتصال برقرار نشد.');
@@ -77,37 +80,82 @@ export function setupAI($, db, notify, current) {
     if ($('account').inert) api.stop();
     else settings.close();
   };
-  $('ai').onclick = async () => {
-    await refresh(localStorage.engine);
+  async function openAssistant(mode) {
+    if (assistant.open) return;
+    const session = ++opening;
     const { source, active } = current();
+    const position = active.position;
+    const summary = mode === 'summary';
+    task = mode;
+    $('answer').value = '';
+    $('job').textContent = '';
+    $('notice').textContent = '';
+    $('part').hidden = summary;
+    $('summaryTitle').hidden = !summary;
+    $('summaryTitle').textContent = '';
+    $('generate').disabled = true;
+    assistant.querySelector('h2').textContent = summary ? 'خلاصهٔ فارسی' : 'ترجمه به فارسی';
     $('part').replaceChildren(...source.labels.map((label, i) => new Option(label, i)));
-    $('part').value = active.position;
-    await loadDraft();
+    $('part').value = position;
     assistant.showModal();
-  };
+    assistant.querySelector('section').inert = true;
+    try {
+      await refresh(localStorage.engine);
+      const range =
+        summary && source.chapter
+          ? await source.chapter(position)
+          : { start: position, end: position + 1, label: source.labels[position] };
+      if (session !== opening || !assistant.open) return;
+      summaryRange = range;
+      $('summaryTitle').textContent = summaryRange.label;
+      await loadDraft();
+    } finally {
+      if (session === opening) assistant.querySelector('section').inert = false;
+    }
+    if (
+      session === opening &&
+      summary &&
+      assistant.open &&
+      !$('answer').value &&
+      services.find((s) => s.id === $('engine').value)?.connected
+    )
+      $('generate').click();
+  }
+  $('summary').onclick = () => openAssistant('summary');
+  $('ai').onclick = () => openAssistant('translate');
   async function loadDraft() {
     const id = ++version;
     const { active } = current();
     const engine = $('engine').value;
     const model = services.find((s) => s.id === engine).model;
-    key = [active.id, $('part').value, $('task').value, engine, model].join(':');
+    const part = task === 'summary' ? summaryRange.start : Number($('part').value);
+    const multi = task === 'summary' && summaryRange.end - part > 1;
+    key = [active.id, multi ? part + '-' + summaryRange.end : part, task, engine, model].join(':');
     $('notice').textContent =
       'متن ' +
-      (active.format === 'PDF' ? 'صفحه' : 'بخش') +
+      (multi ? 'فصل' : active.format === 'PDF' ? 'صفحه' : 'بخش') +
       ' انتخابی برای پردازش به ' +
       engine +
       ' فرستاده می‌شود. نتیجه روی این دستگاه ذخیره می‌شود.';
     $('answer').value = '';
     $('answer').disabled = true;
+    $('generate').disabled = true;
     const draft = await db.get('drafts', key);
     if (id !== version) return;
     $('answer').disabled = false;
+    $('generate').disabled = false;
     partial = draft?.partial;
     $('answer').value = draft?.text || '';
     $('job').textContent = partial ? 'بخشی از کار ذخیره شده است.' : draft ? 'پیش‌نویس ذخیره‌شده' : '';
-    $('generate').textContent = partial ? 'ادامه' : draft ? 'تولید دوباره' : 'شروع';
+    $('generate').textContent = !services.find((s) => s.id === engine).connected
+      ? 'اتصال به سرویس'
+      : partial
+        ? 'ادامه'
+        : draft
+          ? 'تولید دوباره'
+          : 'شروع';
   }
-  $('task').onchange = $('part').onchange = loadDraft;
+  $('part').onchange = loadDraft;
   $('engine').onchange = () => {
     localStorage.engine = $('engine').value;
     loadDraft();
@@ -129,8 +177,7 @@ export function setupAI($, db, notify, current) {
   $('export').onclick = () => {
     if (!$('answer').value) return notify('هنوز متنی تولید نشده است.');
     const a = document.createElement('a');
-    a.download =
-      current().active.title + '-' + $('task').value + '-' + (Number($('part').value) + 1) + '.txt';
+    a.download = current().active.title + '-' + task + '-' + (Number($('part').value) + 1) + '.txt';
     a.href = URL.createObjectURL(
       new Blob(['\ufeff', $('answer').value], { type: 'text/plain;charset=utf-8' }),
     );
@@ -153,14 +200,20 @@ export function setupAI($, db, notify, current) {
     const engine = $('engine').value;
     if (!services.find((s) => s.id === engine).connected) return $('configure').click();
     if ($('answer').value && !partial && !confirm('متن فعلی با نتیجهٔ جدید جایگزین شود؟')) return;
-    const task = $('task').value;
-    const controls = ['engine', 'part', 'task', 'configure', 'answer'];
+    const controls = ['engine', 'part', 'configure', 'answer'];
     running = true;
     interrupted = false;
     for (const id of controls) $(id).disabled = true;
     $('generate').textContent = 'توقف';
     try {
-      const text = await current().source.text(Number($('part').value));
+      const pages = [];
+      const start = task === 'summary' ? summaryRange.start : Number($('part').value);
+      const end = task === 'summary' ? summaryRange.end : start + 1;
+      for (let i = start; i < end; i++) {
+        if (interrupted) throw Error('متوقف شد.');
+        pages.push(await current().source.text(i));
+      }
+      const text = pages.join('\n');
       if (!text.trim()) throw Error('این بخش متن قابل استخراج ندارد.');
       const chunks = splitText(text, task === 'summary' ? 11000 : 3400);
       let n = partial || 0;
@@ -171,7 +224,26 @@ export function setupAI($, db, notify, current) {
         const result = await call(api.generate(engine, task, chunks[n]));
         if (interrupted) throw Error('متوقف شد.');
         $('answer').value = (n ? $('answer').value + '\n\n' : '') + result;
-        partial = n + 1 < chunks.length ? n + 1 : 0;
+        partial = n + 1 < chunks.length || (task === 'summary' && chunks.length > 1) ? n + 1 : 0;
+        await save();
+      }
+      if (interrupted) throw Error('متوقف شد.');
+      if (task === 'summary' && chunks.length > 1) {
+        $('job').textContent = 'در حال جمع‌بندی فصل…';
+        let draft = $('answer').value;
+        for (let pass = 0; pass < 4; pass++) {
+          const pieces = splitText(draft, 15000);
+          const summaries = [];
+          for (const piece of pieces) {
+            if (interrupted) throw Error('متوقف شد.');
+            summaries.push(await call(api.generate(engine, 'summary', piece)));
+          }
+          draft = summaries.join('\n\n');
+          if (pieces.length === 1) break;
+        }
+        if (interrupted) throw Error('متوقف شد.');
+        $('answer').value = draft;
+        partial = 0;
         await save();
       }
       $('job').textContent = 'پیش‌نویس ذخیره شد.';

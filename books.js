@@ -162,6 +162,24 @@ async function pdf(bytes) {
   });
   const meta = await doc.getMetadata().catch(() => ({}));
   const labels = Array.from({ length: doc.numPages }, (_, i) => 'صفحهٔ ' + (i + 1).toLocaleString('fa'));
+  // Resolve the top-level outline once. PDFs without usable destinations use individual pages.
+  let outline;
+  async function ranges() {
+    const entries = (await doc.getOutline()) || [];
+    const result = [];
+    for (const entry of entries) {
+      try {
+        const dest = typeof entry.dest === 'string' ? await doc.getDestination(entry.dest) : entry.dest;
+        if (!dest) continue;
+        const start = Number.isInteger(dest[0]) ? dest[0] : await doc.getPageIndex(dest[0]);
+        if (start >= 0 && start < doc.numPages && !result.some((part) => part.start === start))
+          result.push({ start, label: entry.title || labels[start] });
+      } catch {
+        /* Ignore broken outline links. */
+      }
+    }
+    return result.sort((a, b) => a.start - b.start);
+  }
   async function page(index, width, thumbnail = false) {
     const source = await doc.getPage(index + 1);
     const viewport = source.getViewport({ scale: width / source.getViewport({ scale: 1 }).width });
@@ -193,6 +211,13 @@ async function pdf(bytes) {
     title: meta.info?.Title,
     author: meta.info?.Author,
     labels,
+    async chapter(index) {
+      outline ??= ranges().catch(() => []);
+      const entries = await outline;
+      const i = entries.findLastIndex((part) => part.start <= index);
+      if (i < 0) return { start: index, end: index + 1, label: labels[index] };
+      return { ...entries[i], end: entries[i + 1]?.start ?? doc.numPages };
+    },
     thumbnail: () => page(0, 260, true),
     section: page,
     async text(i) {

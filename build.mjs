@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { cp, readFile, writeFile } from 'node:fs/promises';
+import './model.mjs';
 import { samples } from './samples.mjs';
 
 await build({
@@ -9,6 +10,17 @@ await build({
   outfile: 'dist/app.js',
   target: 'chrome135',
 });
+await build({
+  entryPoints: ['embedding.js'],
+  bundle: true,
+  format: 'esm',
+  outfile: 'dist/embedding.js',
+  target: 'chrome135',
+});
+for (const ext of ['wasm', 'mjs']) {
+  const file = 'ort-wasm-simd-threaded.' + ext;
+  await cp('node_modules/onnxruntime-web/dist/' + file, 'dist/' + file);
+}
 for (const path of ['index.html', 'style.css', 'icon.png', 'LICENSE']) await cp(path, 'dist/' + path);
 const pdf = 'node_modules/pdfjs-dist/';
 await cp(pdf + 'build/pdf.worker.min.mjs', 'dist/pdf.worker.min.mjs');
@@ -20,8 +32,13 @@ for (const range of ['arabic', 'latin']) {
     'dist/' + range + '.woff2',
   );
 }
-let licenses = '';
+let licenses =
+  'Multilingual E5 small (MIT) — intfloat, ONNX conversion by Xenova\nhttps://huggingface.co/Xenova/multilingual-e5-small\n\n';
+const mit = await readFile('LICENSE', 'utf8');
+licenses +=
+  'ONNX Runtime Web and Common\n' + mit.replace('2026 Luma contributors', 'Microsoft Corporation') + '\n\n';
 for (const name of [
+  '@huggingface/tokenizers',
   'pdfjs-dist',
   'lucide',
   'jszip',

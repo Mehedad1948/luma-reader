@@ -1,6 +1,7 @@
 import { openDB } from 'idb';
 import {
   createIcons,
+  Languages,
   createElement,
   Library,
   BookOpen,
@@ -30,11 +31,13 @@ import {
 } from 'lucide';
 import { openDocument } from './books.js';
 import { artwork } from './art.js';
+import { setupSearch } from './search.js';
 import { setupAI } from './assistant.js';
 
 const $ = (id) => document.getElementById(id);
 const fa = (n) => n.toLocaleString('fa');
 const icons = {
+  Languages,
   Library,
   BookOpen,
   Heart,
@@ -87,9 +90,10 @@ function panel(title, ...children) {
   if (!$('panel').open) $('panel').showModal();
 }
 document.querySelectorAll('.close').forEach((el) => (el.onclick = () => el.closest('dialog').close()));
-const db = await openDB('luma', 1, {
+const db = await openDB('luma', 2, {
   upgrade(db) {
-    for (const name of ['files', 'books', 'settings', 'drafts']) db.createObjectStore(name);
+    for (const name of ['files', 'books', 'settings', 'drafts', 'vectors'])
+      if (!db.objectStoreNames.contains(name)) db.createObjectStore(name);
   },
 });
 const books = await db.getAll('books');
@@ -274,9 +278,10 @@ function options(book) {
         button(
           'حذف کتاب',
           async () => {
-            const tx = db.transaction(['books', 'files', 'drafts'], 'readwrite');
+            const tx = db.transaction(['books', 'files', 'drafts', 'vectors'], 'readwrite');
             for (const store of ['books', 'files']) tx.objectStore(store).delete(book.id);
-            tx.objectStore('drafts').delete(IDBKeyRange.bound(book.id + ':', book.id + ':\uffff'));
+            for (const store of ['drafts', 'vectors'])
+              tx.objectStore(store).delete(IDBKeyRange.bound(book.id + ':', book.id + ':\uffff'));
             await tx.done;
             books.splice(books.indexOf(book), 1);
             draw();
@@ -416,6 +421,12 @@ async function read(book) {
     book.opened = Date.now();
     $('booktitle').textContent = book.title;
     $('seek').max = book.count;
+    const pdf = book.format === 'PDF';
+    $('summary').querySelector('span').textContent = pdf ? 'خلاصهٔ این صفحه' : 'خلاصهٔ این فصل';
+    $('scope').options[1].textContent = pdf ? 'فصل یا صفحهٔ فعلی' : 'این فصل';
+    $('filterSections').placeholder = pdf ? 'شمارهٔ صفحه…' : 'پیدا کردن فصل…';
+    $('filterSections').value = '';
+    drawChapters();
     $('library').hidden = true;
     $('reader').hidden = false;
     await render(book.position, book.offset);
@@ -435,7 +446,20 @@ async function render(index, offset = 0, fragment = '') {
   stopSpeech();
   CSS.highlights.clear();
   $('page').textContent = '…';
+  const moved = active.position !== index;
   active.position = index;
+  if (source.chapter) {
+    source.chapter(index).then((range) => {
+      if (id !== renderId) return;
+      const isChapter = range.end - range.start > 1;
+      $('summary').querySelector('span').textContent = isChapter ? 'خلاصهٔ این فصل' : 'خلاصهٔ این صفحه';
+      $('scope').options[1].textContent = isChapter ? 'این فصل' : 'این صفحه';
+    });
+  }
+  if (moved) {
+    updateChapter();
+    search.partChanged();
+  }
   active.offset = offset;
   $('seek').value = index + 1;
   $('where').textContent =
@@ -462,7 +486,8 @@ async function render(index, offset = 0, fragment = '') {
       [...page.querySelectorAll('[data-anchor]')]
         .find((el) => el.dataset.anchor === fragment)
         ?.scrollIntoView();
-    view.focus({ preventScroll: true });
+    if (pane === 'find') search.locate();
+    if (!$('sidebar').contains(document.activeElement)) view.focus({ preventScroll: true });
   } catch {
     if (id === renderId) $('page').textContent = 'نمایش این بخش ممکن نشد.';
   } finally {
@@ -475,6 +500,9 @@ async function render(index, offset = 0, fragment = '') {
 $('back').onclick = () => {
   storePosition();
   ++renderId;
+  search.reset();
+  setPane(null, false);
+  $('chapters').replaceChildren();
   stopSpeech();
   source.dispose();
   source = active = null;
@@ -504,32 +532,85 @@ $('mark').onclick = () => {
   else active.marks.push(i);
   $('mark').classList.toggle('on', active.marks.includes(i));
   save(active);
+  drawChapters();
 };
-$('toc').onclick = () => {
-  const list = source.labels.map((label, i) => {
-    const el = button(
-      label,
-      () => {
-        $('panel').close();
-        render(i);
-      },
-      null,
-      i === active.position ? 'selected' : '',
-    );
-    el.dir = 'auto';
-    if (active.marks.includes(i)) el.prepend(createElement(Bookmark));
-    return el;
+let pane = null;
+const search = setupSearch({ $, db, current: () => ({ source, active }), render, textRange, fa });
+function updateChapter() {
+  const current = $('chapters').querySelector('.selected');
+  current?.classList.remove('selected');
+  current?.removeAttribute('aria-current');
+  const target = $('chapters').querySelector('[data-part="' + active.position + '"]');
+  if (!target) return;
+  target.classList.add('selected');
+  target.setAttribute('aria-current', 'location');
+  target.scrollIntoView({ block: 'nearest' });
+}
+function drawChapters() {
+  const rows = document.createDocumentFragment();
+  const term = searchKey($('filterSections').value);
+  source.labels.forEach((label, i) => {
+    const marked = active.marks.includes(i);
+    if (pane === 'marks' && !marked) return;
+    if (term && !searchKey(label + ' ' + (i + 1)).includes(term)) return;
+    const row = button(label, () => render(i));
+    row.dataset.part = i;
+    const title = node('span', '', label);
+    title.dir = 'auto';
+    row.replaceChildren(title);
+    if (marked) row.append(createElement(Bookmark));
+    rows.append(row);
   });
-  const marked = list.filter((_, i) => active.marks.includes(i));
-  const all = button('همهٔ بخش‌ها', () => panel(active.title, bookmarks, ...list));
-  const bookmarks = button(
-    'نشانک‌ها (' + fa(marked.length) + ')',
-    () => panel('نشانک‌ها', all, ...marked),
-    null,
-    'tint',
-  );
-  panel(active.title, bookmarks, ...list);
-};
+  if (!rows.childNodes.length)
+    rows.append(
+      node('p', 'hint', term ? 'موردی پیدا نشد.' : 'برای ذخیرهٔ این بخش، نشانک بالای صفحه را بزنید.'),
+    );
+  $('chapters').replaceChildren(rows);
+  updateChapter();
+}
+function setPane(next, resize = true) {
+  const wasOpen = !!pane;
+  if (resize && !rendering) storePosition();
+  if (pane === 'find' && next !== 'find') {
+    search.hide();
+  }
+  pane = next;
+  $('sidebar').hidden = !next;
+  $('sections').hidden = next === 'find';
+  $('findPane').hidden = next !== 'find';
+  for (const [id, type] of Object.entries({
+    chaptersTab: 'chapters',
+    marksTab: 'marks',
+    findTab: 'find',
+  })) {
+    $(id).classList.toggle('selected', type === next);
+    $(id).setAttribute('aria-pressed', String(type === next));
+  }
+  for (const [id, on] of [
+    ['toc', next === 'chapters' || next === 'marks'],
+    ['searchBook', next === 'find'],
+  ]) {
+    $(id).classList.toggle('selected', on);
+    $(id).setAttribute('aria-expanded', String(on));
+  }
+  if (!resize) return;
+  if (wasOpen !== !!next) {
+    if (active.format === 'PDF') render(active.position, active.offset);
+    else view.scrollTop = active.offset * (view.scrollHeight - view.clientHeight);
+  }
+  if (next === 'find') search.open();
+  else if (next) {
+    $('filterSections').value = '';
+    drawChapters();
+  } else view.focus({ preventScroll: true });
+}
+$('filterSections').oninput = drawChapters;
+$('hideSidebar').onclick = () => setPane(null);
+$('chaptersTab').onclick = () => setPane('chapters');
+$('marksTab').onclick = () => setPane('marks');
+$('findTab').onclick = () => setPane('find');
+$('toc').onclick = () => setPane(pane === 'marks' || pane === 'chapters' ? null : 'chapters');
+$('searchBook').onclick = () => setPane(pane === 'find' ? null : 'find');
 $('smaller').onclick = $('larger').onclick = (e) => {
   storePosition();
   const step = e.currentTarget.id === 'larger' ? 1 : -1;
@@ -650,82 +731,12 @@ $('highlight').onclick = () => {
   });
   panel('هایلایت‌ها', hint, ...rows);
 };
-$('searchBook').onclick = () => {
-  const input = node('input');
-  input.type = 'search';
-  input.dir = 'auto';
-  input.placeholder = 'جست‌وجو در متن کتاب';
-  const results = node('div');
-  panel('جست‌وجو', input, results);
-  input.focus();
-  let timer,
-    version = 0;
-  input.oninput = () => {
-    clearTimeout(timer);
-    const q = searchKey(input.value);
-    const request = ++version;
-    results.replaceChildren();
-    if (!q) return;
-    timer = setTimeout(async () => {
-      const status = node('p', 'hint', 'در حال جست‌وجو…');
-      results.append(status);
-      let count = 0;
-      const countAtStart = active.count;
-      for (let i = 0; i < countAtStart; i++) {
-        if (request !== version || !$('panel').open) return;
-        const text = (await source.text(i).catch(() => '')).replace(/\s+/g, ' ');
-        if (request !== version || !$('panel').open) return;
-        const pos = searchKey(text).indexOf(q);
-        if (pos < 0) continue;
-        count++;
-        const result = button(
-          source.labels[i],
-          async () => {
-            $('panel').close();
-            await render(i);
-            const walker = document.createTreeWalker($('page'), NodeFilter.SHOW_TEXT);
-            const ranges = [];
-            while (walker.nextNode()) {
-              const n = walker.currentNode;
-              const start = n.data.toLowerCase().indexOf(input.value.trim().toLowerCase());
-              if (start < 0) continue;
-              const range = new Range();
-              range.setStart(n, start);
-              range.setEnd(n, start + input.value.trim().length);
-              ranges.push(range);
-            }
-            if (ranges.length) {
-              CSS.highlights.set('found', new Highlight(...ranges));
-              view.scrollTop +=
-                ranges[0].getBoundingClientRect().top - view.getBoundingClientRect().top - 100;
-            }
-          },
-          null,
-          'result',
-        );
-        const preview = node('small', '', text.slice(Math.max(0, pos - 35), pos + 100));
-        preview.dir = 'auto';
-        result.append(preview);
-        results.append(result);
-      }
-      status.textContent = fa(count) + ' نتیجه';
-    }, 260);
-  };
-  $('panel').addEventListener(
-    'close',
-    () => {
-      version++;
-      clearTimeout(timer);
-    },
-    { once: true },
-  );
-};
 document.onkeydown = (e) => {
   if (document.querySelector('dialog[open]')) return;
   if (e.ctrlKey || e.metaKey) {
     if (['KeyK', 'KeyF'].includes(e.code)) {
       e.preventDefault();
-      if (active) $('searchBook').click();
+      if (active && source) setPane('find');
       else $('query').focus();
     }
     if (!active && e.code === 'KeyO') {
@@ -734,7 +745,11 @@ document.onkeydown = (e) => {
     }
     return;
   }
-  if (!active || !source || e.target.matches('input')) return;
+  if (active && pane && e.key === 'Escape') {
+    e.preventDefault();
+    return setPane(null);
+  }
+  if (!active || !source || e.target.matches('input,select,textarea')) return;
   if (e.key === 'Escape') $('back').click();
   if (e.key === 'ArrowLeft' && active.position + 1 < active.count) $('next').click();
   if (e.key === 'ArrowRight') $('prev').click();

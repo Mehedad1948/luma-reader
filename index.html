@@ -76,9 +76,13 @@
     <div id="reader" hidden>
       <header class="tools">
         <button id="back"><i data-icon="ArrowRight"></i>کتابخانه</button>
-        <button id="toc" title="فهرست"><i data-icon="List"></i></button>
+        <button id="toc" title="فهرست" aria-controls="sidebar" aria-expanded="false">
+          <i data-icon="List"></i>
+        </button>
         <strong id="booktitle" dir="auto"></strong>
-        <button id="searchBook" title="جست‌وجو در کتاب"><i data-icon="Search"></i></button>
+        <button aria-controls="sidebar" aria-expanded="false" id="searchBook" title="جست‌وجو در کتاب">
+          <i data-icon="Search"></i>
+        </button>
         <button id="mark" title="نشانک"><i data-icon="Bookmark"></i></button>
         <button id="highlight" title="هایلایت متن انتخاب‌شده یا مرور هایلایت‌ها">
           <i data-icon="Highlighter"></i>
@@ -87,9 +91,58 @@
         <button id="smaller" title="کوچک‌تر"><i data-icon="Minus"></i></button>
         <button id="larger" title="بزرگ‌تر"><i data-icon="Plus"></i></button>
         <button class="theme" title="تغییر پوسته"><i data-icon="Moon"></i></button>
-        <button id="ai" class="tint"><i data-icon="Sparkles"></i>دستیار</button>
+        <button id="summary" class="tint" title="خلاصه با سرویس هوش مصنوعی انتخابی">
+          <i data-icon="Sparkles"></i><span>خلاصهٔ این فصل</span>
+        </button>
+        <button id="ai" title="دستیار ترجمه"><i data-icon="Languages"></i>ترجمه</button>
       </header>
-      <div id="viewport" tabindex="0"><div id="page"></div></div>
+      <div id="workspace">
+        <aside id="sidebar" hidden aria-label="راهنمای مطالعه">
+          <header>
+            <button id="chaptersTab">فهرست</button>
+            <button id="marksTab">نشانک‌ها</button>
+            <button id="findTab">جست‌وجو</button>
+            <button id="hideSidebar" title="بستن نوار کناری"><i data-icon="X"></i></button>
+          </header>
+          <div id="sections">
+            <input
+              id="filterSections"
+              type="search"
+              dir="auto"
+              placeholder="پیدا کردن فصل…"
+              aria-label="فیلتر فهرست"
+            />
+            <nav id="chapters" aria-label="فهرست کتاب"></nav>
+          </div>
+          <section id="findPane" hidden>
+            <div class="modes">
+              <button id="exact" aria-pressed="true">عبارت دقیق</button>
+              <button id="semantic" aria-pressed="false">معنایی</button>
+            </div>
+            <form id="lookup">
+              <input
+                type="search"
+                dir="auto"
+                id="bookQuery"
+                aria-label="جست‌وجو در متن"
+                maxlength="400"
+                autocomplete="off"
+              />
+              <button class="primary" title="جست‌وجو"><i data-icon="Search"></i></button>
+            </form>
+            <div class="row">
+              <select id="scope" aria-label="محدودهٔ جست‌وجو">
+                <option value="book">کل کتاب</option>
+                <option value="part">این فصل</option></select
+              ><button id="stopSearch" hidden>توقف</button>
+            </div>
+            <progress id="indexProgress" hidden></progress>
+            <p class="hint" id="searchStatus" role="status"></p>
+            <div id="matches"></div>
+          </section>
+        </aside>
+        <div id="viewport" tabindex="0"><div id="page"></div></div>
+      </div>
       <footer>
         <button id="prev" title="قبلی"><i data-icon="ChevronRight"></i>قبلی</button>
         <span id="where"></span
@@ -150,10 +203,8 @@
           ><button id="configure"><i data-icon="Settings"></i>مدیریت کلید</button>
         </div>
         <div class="row">
-          <select id="task" aria-label="کار">
-            <option value="summary">خلاصهٔ فارسی</option>
-            <option value="translate">ترجمه به فارسی</option></select
-          ><select id="part" aria-label="بخش کتاب"></select>
+          <select id="part" aria-label="بخش ترجمه"></select>
+          <strong id="summaryTitle" dir="auto"></strong>
         </div>
         <p class="hint" id="notice"></p>
         <textarea

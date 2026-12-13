@@ -30,7 +30,7 @@ app.once('browser-window-created', (_, win) => {
         throw e;
       });
     async function until(js) {
-      for (let n = 0; n < 65; n++) {
+      for (let n = 0; n < 420; n++) {
         if (await exec(js)) return;
         await delay(120);
       }
@@ -63,7 +63,11 @@ app.once('browser-window-created', (_, win) => {
         "getSelection().selectAllChildren(document.querySelector('article p'));el('highlight').click()",
       );
       assert.equal(await exec("CSS.highlights.get('notes').size"), 1);
-      await exec("el('ai').click()");
+      await exec("el('toc').click(); el('marksTab').click()");
+      assert.equal(await exec("el('chapters').querySelectorAll('button').length"), 1);
+      await exec("el('chaptersTab').click()");
+      await snap('chapters');
+      await exec("el('toc').click();el('ai').click()");
       await until("el('assistant').open && el('engine').options.length===4");
       await exec("el('configure').click()");
       await until("el('settings').open");
@@ -72,12 +76,15 @@ app.once('browser-window-created', (_, win) => {
       await until("!el('settings').open");
       await exec("el('generate').click()");
       await until("el('answer').value.includes('آزمایشی') && !el('answer').disabled");
-      await exec(
-        "el('part').value=2;el('task').value='translate';el('task').dispatchEvent(new Event('change'))",
+      await exec("el('assistant').close();el('summary').click()");
+      await until(
+        "el('part').hidden && el('summaryTitle').textContent.includes('سنگ') && el('answer').value.includes('3')",
       );
-      await until("!el('answer').disabled");
-      await exec("el('generate').click()");
+      await snap('summary');
       await until("el('answer').value.includes('آزمایشی') && !el('answer').disabled");
+      assert.equal(calls, 3);
+      await exec("el('assistant').close();el('summary').click()");
+      await until("el('answer').value.includes('3') && !el('answer').disabled");
       assert.equal(calls, 3);
       await exec("el('configure').click()");
       await until("el('settings').open && !el('forget').hidden");
@@ -97,11 +104,31 @@ app.once('browser-window-created', (_, win) => {
       await exec("el('next').click()");
       await until("document.querySelector('.textLayer')?.textContent.includes('moving')");
       await exec(
-        "el('searchBook').click();let q=el('inside').querySelector('input');q.value='observatory';q.dispatchEvent(new Event('input'))",
+        "el('searchBook').click();let q=el('bookQuery');q.value='observatory';q.dispatchEvent(new Event('input'))",
       );
       await until("!!document.querySelector('.result')");
       await exec("document.querySelector('.result').click()");
       await until("document.querySelector('.textLayer')?.textContent.includes('observatory')");
+      await exec(
+        "el('semantic').click();el('bookQuery').value='چرا سطح آب دریا با حرکت ماه تغییر می‌کند؟';el('lookup').requestSubmit()",
+      );
+      const start = Date.now();
+      await until("el('stopSearch').hidden && !!el('matches').firstChild");
+      console.log(
+        'Semantic cold ms',
+        Date.now() - start,
+        await exec("el('matches').firstChild.innerText.slice(0,95)"),
+      );
+      assert(await exec("el('matches').firstChild.textContent.includes('moving clock')"));
+      await snap('semantic');
+      const warm = Date.now();
+      await exec("el('lookup').requestSubmit()");
+      await until("el('stopSearch').hidden && !!el('matches').firstChild");
+      console.log('Semantic warm ms', Date.now() - warm);
+      await exec("el('matches').firstChild.click()");
+      await until(
+        "document.querySelector('.textLayer')?.textContent.includes('moving') && CSS.highlights.get('found')?.size",
+      );
       await exec("el('back').click();document.querySelector('[data-filter=all]').click()");
       const original = process.argv.find((arg) => arg.endsWith('.epub'));
       const { PDFDocument } = require('pdf-lib');
@@ -129,17 +156,30 @@ app.once('browser-window-created', (_, win) => {
       await until("document.querySelector('.textLayer')?.textContent.includes('A new PDF')");
       await exec("el('back').click()");
       if (original) {
-        await exec(
-          "document.querySelector('.book').click()",
-        );
+        await exec("document.querySelector('.book').click()");
         await until("!!document.querySelector('article')");
         await exec("el('toc').click()");
-        console.log(await exec("el('inside').innerText.slice(0,200)"));
+        console.log(await exec("el('chapters').innerText.slice(0,200)"));
         await exec(
-          "const chapters=[...el('inside').querySelectorAll('button')]; (chapters.find(b=>b.textContent==='Introduction')||chapters[1]).click()",
+          "const chapters=[...el('chapters').querySelectorAll('button')]; (chapters.find(b=>b.textContent==='Introduction')||chapters[1]).click()",
         );
-        await until("!!document.querySelector('article') && document.querySelector('article').childElementCount>0");
+        await until(
+          "!!document.querySelector('article') && document.querySelector('article').childElementCount>0",
+        );
         await snap('imported');
+        await exec(
+          "el('findTab').click(); el('semantic').click();el('scope').value='part';el('bookQuery').value='فلسفه و ارزش شناخت حقیقت';el('lookup').requestSubmit()",
+        );
+        const chapterStart = Date.now();
+        await until("el('stopSearch').hidden && !!el('matches').firstChild");
+        assert(
+          await exec(
+            "[...el('matches').children].every(row=>row.querySelector('strong').textContent===el('chapters').querySelector('.selected').textContent)",
+          ),
+        );
+        console.log('EPUB chapter ms', Date.now() - chapterStart);
+        await exec("el('matches').firstChild.click()");
+        await until("!!CSS.highlights.get('found')?.size");
         await exec("el('back').click()");
       }
       await exec(
@@ -158,5 +198,5 @@ app.once('browser-window-created', (_, win) => {
     }
   });
 });
-setTimeout(() => app.exit(2), 45000);
+setTimeout(() => app.exit(2), 120000);
 require('./dist/main.js');

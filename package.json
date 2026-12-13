@@ -4,7 +4,7 @@
   "description": "A personal Persian and English EPUB and PDF library",
   "author": "Luma contributors",
   "license": "MIT",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "main": "dist/main.js",
   "scripts": {
@@ -19,12 +19,14 @@
     "@electron-forge/maker-dmg": "^7.8.0",
     "@electron-forge/maker-squirrel": "^7.8.0",
     "@fontsource-variable/vazirmatn": "^5.2.0",
+    "@huggingface/tokenizers": "^0.2.0",
     "@types/node": "^22.0.0",
     "electron": "45.7.0",
     "esbuild": "^0.27.0",
     "idb": "^8.0.0",
     "jszip": "^3.10.1",
     "lucide": "^0.563.0",
+    "onnxruntime-web": "^1.23.2",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^5.4.0",
     "typescript": "^5.9.0"
