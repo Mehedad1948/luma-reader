@@ -116,9 +116,24 @@ app.once('browser-window-created', (_, win) => {
         "el('readingButton').click(); el('columnWidth').value=580;el('columnWidth').dispatchEvent(new Event('input'))",
       );
       assert.equal(await exec("document.querySelector('#page article').offsetWidth"), 580);
+      await exec("el('larger').click()");
+      assert.equal(
+        await exec("getComputedStyle(document.querySelector('#page article')).fontSize"),
+        '23px',
+      );
       await snap('column');
+      await exec("el('smaller').click()");
       await exec("el('widthDefault').click();el('readingOptions').hidePopover();el('toast').hidePopover()");
-      assert.equal(await exec('localStorage.columnWidth'), '780');
+      assert.equal(await exec('localStorage.columnWidth'), '940');
+      await exec("el('toc').click(); el('focusMode').click()");
+      assert(
+        await exec(
+          "['.tools','#sidebar','footer'].every(s=>!document.querySelector('#reader '+s).getClientRects().length) && el('viewport').clientHeight===innerHeight",
+        ),
+      );
+      await exec("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");
+      assert(await exec("!el('reader').hidden && el('sidebar').offsetWidth>0"));
+      await exec("el('toc').click()");
       console.log('Selection, hover, change color, copy, delete and reader width passed.');
       await exec(
         "getSelection().selectAllChildren(document.querySelector('#page article p'));el('highlight').click()",
@@ -342,6 +357,11 @@ app.once('browser-window-created', (_, win) => {
           await exec("el('where').click()");
           assert.equal(await exec("el('where').textContent"), 'فصل ۴۵٪');
           await snap('chapter-progress');
+          await exec("el('focusMode').click()");
+          await delay(2000);
+          await snap('focus-reader');
+          await exec("el('exitFocus').click()");
+          assert.equal(await exec("el('where').textContent"), 'فصل ۴۵٪');
           await exec("el('viewport').scrollTop=0");
           await until("el('seek').value==='0'");
           await delay(150);

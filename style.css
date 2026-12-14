@@ -1028,6 +1028,65 @@ textarea {
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100dvh;
 }
+#focusTools {
+  display: none;
+}
+#reader.focus {
+  grid-template-rows: minmax(0, 1fr);
+}
+#reader.focus > .tools,
+#reader.focus > footer,
+#reader.focus #sidebar {
+  display: none;
+}
+#reader.focus #focusTools {
+  display: flex;
+  position: fixed;
+  top: 12px;
+  left: 16px;
+  z-index: 12;
+  padding: 3px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 4px 18px #102e2314;
+  transition: opacity 0.2s;
+}
+#focusTools button {
+  padding: 6px 9px;
+  min-height: 34px;
+}
+#reader.focus:not(.awake) #focusTools:not(:hover):not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}
+#reader.focus .tr-group:not(:hover):not(:focus-within) .tr-actions {
+  opacity: 0;
+}
+#readingOptions .sizeRow {
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.sizeSteps {
+  display: flex;
+  align-items: center;
+  background: var(--bg);
+  border-radius: 11px;
+  padding: 2px;
+}
+.sizeSteps button {
+  min-height: 32px;
+  padding: 5px 8px;
+}
+.sizeSteps svg {
+  width: 17px;
+}
+#sizeValue {
+  min-width: 72px;
+  text-align: center;
+  font-size: 13px;
+}
 .tools,
 footer {
   padding: 11px 22px;
@@ -1064,7 +1123,7 @@ footer {
   font:
     var(--size, 21px)/2.05 Vazir,
     sans-serif;
-  max-width: var(--column, 780px);
+  max-width: var(--column, 940px);
   padding: 0 30px;
   margin: auto;
   overflow-wrap: anywhere;

@@ -83,18 +83,23 @@ export function setupReading({ $, current, render, fa }) {
 
   const popup = $('readingOptions'),
     width = $('columnWidth');
-  width.value = localStorage.columnWidth || '780';
+  // Earlier versions wrote 780 on startup, even when the user never adjusted it.
+  if (localStorage.columnWidth && (localStorage.columnWidth !== '780' || localStorage.widthChosen))
+    width.value = localStorage.columnWidth;
   function applyWidth() {
     const before = span() ? fraction() : 0;
     page.style.setProperty('--column', width.value + 'px');
     $('widthValue').textContent = fa(Number(width.value)) + ' پیکسل';
     width.setAttribute('aria-valuetext', $('widthValue').textContent);
-    localStorage.columnWidth = width.value;
+    if (current()) {
+      localStorage.widthChosen = '1';
+      localStorage.columnWidth = width.value;
+    }
     if (current()) view.scrollTop = before * span();
   }
   width.oninput = applyWidth;
   $('widthDefault').onclick = () => {
-    width.value = 780;
+    width.value = width.defaultValue;
     applyWidth();
   };
   applyWidth();

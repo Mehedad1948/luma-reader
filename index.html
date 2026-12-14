@@ -331,14 +331,22 @@
         >
           <i data-icon="SlidersHorizontal"></i>
         </button>
-        <button id="smaller" title="کوچک‌تر"><i data-icon="Minus"></i></button>
-        <button id="larger" title="بزرگ‌تر"><i data-icon="Plus"></i></button>
+        <button id="focusMode" aria-label="مطالعهٔ متمرکز" aria-keyshortcuts="F" title="مطالعهٔ متمرکز (F)">
+          <i data-icon="Maximize"></i>
+        </button>
         <button class="theme" title="تغییر پوسته"><i data-icon="Moon"></i></button>
         <button id="summary" class="tint" title="خلاصه با سرویس هوش مصنوعی انتخابی">
           <i data-icon="Sparkles"></i><span>خلاصهٔ این فصل</span>
         </button>
         <button id="ai" title="دستیار ترجمه"><i data-icon="Languages"></i>ترجمه</button>
       </header>
+      <div id="focusTools" role="group" aria-label="کنترل مطالعهٔ متمرکز">
+        <button id="focusPrev" title="قبلی" aria-label="قبلی"><i data-icon="ChevronRight"></i></button>
+        <button id="exitFocus" title="خروج از تمرکز (Esc)" aria-label="خروج از تمرکز">
+          <i data-icon="Minimize"></i>
+        </button>
+        <button id="focusNext" title="بعدی" aria-label="بعدی"><i data-icon="ChevronLeft"></i></button>
+      </div>
       <div id="workspace">
         <aside id="sidebar" hidden aria-label="راهنمای مطالعه">
           <header>
@@ -409,10 +417,18 @@
           <i data-icon="X"></i>
         </button>
       </div>
+      <div class="row sizeRow">
+        <span id="sizeLabel">اندازهٔ متن</span>
+        <div class="sizeSteps" dir="ltr" role="group" aria-labelledby="sizeLabel">
+          <button id="smaller" title="کوچک‌تر" aria-label="کوچک‌تر"><i data-icon="Minus"></i></button>
+          <output id="sizeValue" dir="rtl"></output>
+          <button id="larger" title="بزرگ‌تر" aria-label="بزرگ‌تر"><i data-icon="Plus"></i></button>
+        </div>
+      </div>
       <div class="row">
         <label for="columnWidth">عرض ستون متن</label><output id="widthValue" for="columnWidth"></output>
       </div>
-      <input id="columnWidth" type="range" min="480" max="1240" value="780" step="20" />
+      <input id="columnWidth" type="range" min="480" max="1240" value="940" step="20" />
       <div class="row">
         <small>باریک</small><button id="widthDefault">عرض پیش‌فرض</button><small>عریض</small>
       </div>

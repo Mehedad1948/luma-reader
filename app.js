@@ -11,6 +11,8 @@ import {
   RefreshCw,
   ScanText,
   SlidersHorizontal,
+  Maximize,
+  Minimize,
   Cable,
   Pencil,
   Languages,
@@ -49,6 +51,8 @@ import { setupAI } from './assistant.js';
 const $ = (id) => document.getElementById(id);
 const fa = (n) => n.toLocaleString('fa');
 const icons = {
+  Maximize,
+  Minimize,
   SlidersHorizontal,
   Eye,
   EyeOff,
@@ -516,7 +520,8 @@ async function render(index, offset = 0, fragment = '', originalOnly = false) {
     search.partChanged();
   }
   active.offset = offset;
-  $('prev').disabled = index === 0;
+  $('focusPrev').disabled = $('prev').disabled = index === 0;
+  $('focusNext').disabled = index === active.count - 1;
   $('next').disabled = index === active.count - 1 && active.finished;
   $('next').firstChild.textContent = index === active.count - 1 ? 'پایان' : 'بعدی';
   $('mark').classList.toggle('on', active.marks.includes(index));
@@ -541,7 +546,8 @@ async function render(index, offset = 0, fragment = '', originalOnly = false) {
         .find((el) => el.dataset.anchor === fragment)
         ?.scrollIntoView();
     if (pane === 'find') search.locate();
-    if (!$('sidebar').contains(document.activeElement)) view.focus({ preventScroll: true });
+    if (!$('sidebar').contains(document.activeElement) && !$('readingOptions').matches(':popover-open'))
+      view.focus({ preventScroll: true });
   } catch {
     if (id === renderId) $('page').textContent = 'نمایش این بخش ممکن نشد.';
   } finally {
@@ -555,6 +561,9 @@ async function render(index, offset = 0, fragment = '', originalOnly = false) {
 $('back').onclick = () => {
   storePosition();
   ++renderId;
+  clearTimeout(focusTimer);
+  $('reader').classList.remove('focus', 'awake');
+  if ($('readingOptions').matches(':popover-open')) $('readingOptions').hidePopover();
   highlights.reset();
   search.reset();
   setPane(null, false);
@@ -679,13 +688,56 @@ $('summariesTab').onclick = () => setPane('summaries');
 $('findTab').onclick = () => setPane('find');
 $('toc').onclick = () => setPane(pane && pane !== 'find' ? null : 'chapters');
 $('searchBook').onclick = () => setPane(pane === 'find' ? null : 'find');
+const reader = $('reader');
+let focusTimer;
+function wakeControls() {
+  if (!reader.classList.contains('focus')) return;
+  reader.classList.add('awake');
+  clearTimeout(focusTimer);
+  focusTimer = setTimeout(() => reader.classList.remove('awake'), 1700);
+}
+function toggleFocus() {
+  if (!active || !source) return;
+  storePosition();
+  highlights.dismiss();
+  if ($('readingOptions').matches(':popover-open')) $('readingOptions').hidePopover();
+  const oldWidth = view.clientWidth;
+  const on = reader.classList.toggle('focus');
+  if (on) wakeControls();
+  else reader.classList.remove('awake');
+  view.focus({ preventScroll: true });
+  if (active.format === 'PDF' && oldWidth !== view.clientWidth) render(active.position, active.offset);
+  else view.scrollTop = active.offset * (view.scrollHeight - view.clientHeight);
+}
+reader.addEventListener('pointermove', wakeControls);
+reader.addEventListener('pointerdown', wakeControls);
+$('focusMode').onclick = $('exitFocus').onclick = toggleFocus;
+$('focusPrev').onclick = () => $('prev').click();
+$('focusNext').onclick = () => $('next').click();
+
+const zooming = () => active.format === 'PDF' && $('languageMode').value !== 'fa';
+function showSize() {
+  const pdf = zooming();
+  $('sizeLabel').textContent = pdf ? 'بزرگ‌نمایی صفحه' : 'اندازهٔ متن';
+  $('sizeValue').textContent = pdf ? fa(Math.round(zoom * 100)) + '٪' : fa(size) + ' پیکسل';
+  $('smaller').disabled = pdf ? zoom <= 0.5 : size <= 14;
+  $('larger').disabled = pdf ? zoom >= 3 : size >= 40;
+}
+$('readingOptions').addEventListener('beforetoggle', (e) => {
+  if (e.newState === 'open') showSize();
+});
 $('smaller').onclick = $('larger').onclick = (e) => {
   storePosition();
   const step = e.currentTarget.id === 'larger' ? 1 : -1;
-  if (active.format === 'PDF' && $('languageMode').value !== 'fa')
+  if (zooming()) {
     localStorage.zoom = zoom = Math.max(0.5, Math.min(3, zoom + step * 0.15));
-  else localStorage.size = size = Math.max(14, Math.min(40, size + step * 2));
-  render(active.position, active.offset);
+    render(active.position, active.offset);
+  } else {
+    localStorage.size = size = Math.max(14, Math.min(40, size + step * 2));
+    $('page').style.setProperty('--size', size + 'px');
+    view.scrollTop = active.offset * (view.scrollHeight - view.clientHeight);
+  }
+  showSize();
 };
 let resizing;
 window.onresize = () => {
@@ -752,8 +804,10 @@ document.onkeydown = (e) => {
   if (e.ctrlKey || e.metaKey) {
     if (['KeyK', 'KeyF'].includes(e.code)) {
       e.preventDefault();
-      if (active && source) setPane('find');
-      else if (!$('research').hidden) research.find();
+      if (active && source) {
+        if (reader.classList.contains('focus')) toggleFocus();
+        setPane('find');
+      } else if (!$('research').hidden) research.find();
       else $('query').focus();
     }
     if (!active && e.code === 'KeyO') {
@@ -768,6 +822,16 @@ document.onkeydown = (e) => {
       e.preventDefault();
       return;
     }
+  }
+  if (
+    active &&
+    source &&
+    ((e.key === 'Escape' && reader.classList.contains('focus')) ||
+      (e.code === 'KeyF' && !e.altKey && !e.target.matches('input,textarea,select,[contenteditable]')))
+  ) {
+    e.preventDefault();
+    if (!e.repeat) toggleFocus();
+    return;
   }
   if (active && pane && e.key === 'Escape') {
     e.preventDefault();
