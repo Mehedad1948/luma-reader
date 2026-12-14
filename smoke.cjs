@@ -258,7 +258,10 @@ app.once('browser-window-created', (_, win) => {
       await exec(
         "el('searchBook').click();let q=el('bookQuery');q.value='observatory';q.dispatchEvent(new Event('input'))",
       );
-      await until("!!document.querySelector('.result')");
+      assert.equal(await exec("el('scope').value"), 'part');
+      await until("el('searchStatus').textContent==='نتیجه‌ای پیدا نشد.'");
+      await exec("el('scope').value='book';el('scope').dispatchEvent(new Event('change'))");
+      await until("!!el('matches').querySelector('.result')");
       await exec("document.querySelector('.result').click()");
       await until("document.querySelector('.textLayer')?.textContent.includes('observatory')");
       await exec(
@@ -383,7 +386,7 @@ app.once('browser-window-created', (_, win) => {
           await until("document.querySelector('article') && !document.querySelector('.tr-line')");
         }
         await exec(
-          "el('findTab').click(); el('semantic').click();el('scope').value='part';el('bookQuery').value='فلسفه و ارزش شناخت حقیقت';el('lookup').requestSubmit()",
+          "el('findTab').click(); el('semantic').click();el('bookQuery').value='فلسفه و ارزش شناخت حقیقت';el('lookup').requestSubmit()",
         );
         const chapterStart = Date.now();
         await until("el('stopSearch').hidden && !!el('matches').firstChild");

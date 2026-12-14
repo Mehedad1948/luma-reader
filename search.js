@@ -31,7 +31,7 @@ export function setupSearch({ $, db, hasIndex, current, render, textRange, fa })
     results.replaceChildren();
     selected = null;
     input.value = '';
-    $('scope').value = 'book';
+    $('scope').value = 'part';
     mode(false);
   }
   function embed(batch) {
