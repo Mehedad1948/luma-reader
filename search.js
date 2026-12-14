@@ -329,6 +329,7 @@ export function setupSearch({ $, db, hasIndex, current, render, textRange, fa })
             translated.some(
               (fa) =>
                 fa.part === hit.part &&
+                (fa.score ?? 1) >= (hit.score ?? 1) - 0.02 &&
                 fa.sourceHint.length >= 24 &&
                 normalize(hit.text).includes(fa.sourceHint),
             )

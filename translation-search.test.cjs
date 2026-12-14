@@ -20,7 +20,7 @@ test('Persian retrieval keeps the current revision, scope and sharing permission
     db.exec('UPDATE settings SET enabled=1');
     for (let part = 0; part < 2; part++) {
       const label = 'Chapter ' + (part + 1);
-      const texts = ['A passage about a mysterious island.'];
+      const texts = [part ? 'The stars above the mysterious island.' : 'دریانوردی در روزگار باستان'];
       translationRequest(db, bookId, { op: 'register', part, label, chapter: label, first: part, texts });
       const [unit] = translationRequest(db, bookId, { op: 'read', part });
       atomic(

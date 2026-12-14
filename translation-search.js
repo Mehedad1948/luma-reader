@@ -204,6 +204,7 @@ export function mergeLanguages(original, translated, limit, preferPersian) {
         (fa) =>
           fa.bookId === hit.bookId &&
           fa.section === hit.section &&
+          fa.score >= hit.score - (preferPersian ? 0.02 : 0) &&
           fa.sourceHint.length >= 24 &&
           normalize(hit.text).includes(fa.sourceHint),
       ),
