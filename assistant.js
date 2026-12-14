@@ -25,6 +25,23 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
   let savedText = '';
   let storedModel = '';
   let listVersion = 0;
+  let retrySummaryLoad;
+  let summaryReady = false;
+  let savedFocus = '';
+  let savedLength = 2;
+  const summaryLengths = {
+    1: ['یک بند', '۱ بند کوتاه'],
+    2: ['متعادل', '۲ تا ۳ بند کوتاه'],
+    3: ['مفصل', '۴ تا ۶ بند'],
+  };
+  const lengthInput = $('summaryLength');
+  function updateSummaryLength() {
+    const [label, detail] = summaryLengths[lengthInput.value];
+    lengthInput.setAttribute('aria-valuetext', label + '، ' + detail);
+    lengthInput.style.setProperty('--summary-length-fill', (Number(lengthInput.value) - 1) * 50 + '%');
+    $('summaryLengthValue').textContent = detail;
+  }
+  lengthInput.oninput = updateSummaryLength;
 
   async function summaries(bookId, part) {
     const prefix = bookId + ':' + (part === undefined ? '' : part + ':summary:');
@@ -87,20 +104,47 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     $('providerRow').hidden = !show;
     $('notice').hidden = !show;
     $('summaryOptions').setAttribute('aria-expanded', String(show));
+    displayComposer();
+  }
+  function displayComposer() {
+    $('summaryComposer').hidden =
+      task !== 'summary' || !summaryReady || editing || running ||
+      (!!$('answer').value && $('providerRow').hidden);
+    $('summaryFocus').readOnly = !!partial;
+    lengthInput.disabled = !!partial;
+    $('summaryLengthHint').hidden = !partial;
+    $('summaryFocusHint').textContent = partial
+      ? 'برای ادامه، همان تمرکزِ پیش‌نویس استفاده می‌شود.'
+      : 'این نکات همراه متن فصل به سرویس انتخاب‌شده فرستاده می‌شوند.';
+  }
+  function summaryStatus(state, title = '', detail = '', progress) {
+    const panel = $('summaryState');
+    panel.hidden = !state;
+    panel.dataset.state = state;
+    $('summaryStateTitle').textContent = title;
+    $('summaryStateDetail').textContent = detail;
+    $('summaryAnnouncement').textContent = [title, detail].filter(Boolean).join(' — ');
+    const bar = $('summaryProgress');
+    bar.hidden = !progress;
+    if (progress) {
+      bar.max = progress.total;
+      bar.value = progress.done;
+    }
   }
   function display() {
     const summary = task === 'summary';
     const text = $('answer').value;
     $('answer').hidden = !summary || !editing;
     $('translatePane').hidden = summary;
-    $('readingSummary').hidden = !summary || editing;
+    $('readingSummary').hidden = !summary || editing || !text;
     $('actions').hidden = editing;
     $('editActions').hidden = !editing;
     $('editSummary').hidden = !summary || running || !text;
-    $('summaryOptions').hidden = !summary || editing || running;
+    $('summaryOptions').hidden = !summary || !summaryReady || editing || running;
     $('openSummaries').hidden = !summary || editing || running;
     $('generate').classList.toggle('primary', !summary || running || !text || !!partial);
-    $('copy').hidden = $('export').hidden = summary && !text;
+    $('copy').hidden = $('export').hidden = summary && (running || !text);
+    if (summary) displayComposer();
     if (summary && !editing) {
       $('summaryContent').innerHTML = markdown.render(text);
       if (!running) $('readingSummary').scrollTop = 0;
@@ -109,12 +153,12 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
   function readMode() {
     editing = false;
     $('answer').value = savedText;
-    $('job').textContent = partial
-      ? 'خلاصهٔ ناتمام · پیشرفت ذخیره شده است.'
-      : savedText
-        ? 'ذخیره‌شده در خلاصه‌های این کتاب'
-        : '';
-    options(!savedText);
+    if (partial) summaryStatus('idle', 'خلاصهٔ ناتمام', 'برای تکمیل خلاصه، «ادامه» را بزنید.');
+    else if (savedText) summaryStatus('saved', 'ذخیره‌شده در خلاصه‌های کتاب');
+    else if (!services.find((s) => s.id === $('engine').value)?.connected) {
+      summaryStatus('idle', 'اتصال به سرویس لازم است', 'برای خلاصه‌سازی، یک سرویس متصل را انتخاب کنید.');
+    } else summaryStatus('idle', 'آمادهٔ خلاصه‌سازی');
+    options(!services.find((s) => s.id === $('engine').value)?.connected);
     display();
   }
   $('openSummaries').onclick = () => {
@@ -125,7 +169,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
   $('editSummary').onclick = () => {
     editing = true;
     options(false);
-    $('job').textContent = '';
+    summaryStatus('');
     display();
     $('answer').focus();
   };
@@ -232,7 +276,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
   }
   function resume() {
     assistant.showModal();
-    if (!editing) loadDraft();
+    if (!editing) reloadDraft();
   }
   function changed(connected) {
     settings.dispatchEvent(new CustomEvent('servicesChanged', { detail: { connected } }));
@@ -275,10 +319,17 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
       return;
     }
     const session = ++opening;
+    ++version;
     const { source, active } = current();
     const position = translator.busy ? translator.part : (entry?.start ?? active.position);
     const summary = mode === 'summary';
     task = mode;
+    summaryReady = false;
+    retrySummaryLoad = undefined;
+    savedFocus = $('summaryFocus').value = '';
+    savedLength = 2;
+    lengthInput.value = savedLength;
+    updateSummaryLength();
     if (!translator.busy) translator.reset();
     assistant.classList.toggle('summary', summary);
     editing = false;
@@ -287,50 +338,67 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     options(!summary);
     $('answer').value = '';
     $('job').textContent = '';
+    summaryStatus('');
     $('notice').textContent = '';
     $('part').hidden = summary;
     $('summaryTitle').hidden = !summary;
-    $('summaryTitle').textContent = '';
+    $('summaryTitle').textContent = source.labels[position] || '';
     $('generate').disabled = true;
-    assistant.querySelector('h2').textContent = summary ? 'خلاصهٔ فارسی' : 'ترجمه به فارسی';
+    $('generate').textContent = summary ? 'خلاصه‌سازی' : 'شروع';
+    assistant.querySelector('h2').textContent = summary ? 'خلاصهٔ فصل' : 'ترجمه به فارسی';
     $('part').replaceChildren(...source.labels.map((label, i) => new Option(label, i)));
     $('part').value = position;
     display();
     assistant.showModal();
+    if (summary) {
+      async function prepareSummary() {
+        retrySummaryLoad = undefined;
+        $('generate').disabled = true;
+        summaryStatus('busy', 'در حال آماده‌سازی', 'در حال بررسی فصل و خلاصه‌های ذخیره‌شده…');
+        try {
+          await refresh(entry?.engine || localStorage.engine);
+          const range = source.chapter
+            ? await source.chapter(position)
+            : { start: position, end: position + 1, label: source.labels[position] };
+          if (session !== opening || !assistant.open) return;
+          summaryRange = entry
+            ? { start: entry.start, end: entry.end, label: entry.record.title || range.label }
+            : range;
+          $('summaryTitle').textContent = summaryRange.label;
+          $('readingSummary').style.setProperty('--size', $('page').style.getPropertyValue('--size'));
+          await loadDraft(entry, true);
+        } catch (error) {
+          if (session === opening && assistant.open) summaryLoadError(error, prepareSummary);
+        }
+      }
+      await prepareSummary();
+      return;
+    }
     assistant.querySelector('section').inert = true;
     try {
-      await refresh(entry?.engine || localStorage.engine);
-      const range =
-        summary && source.chapter
-          ? await source.chapter(position)
-          : { start: position, end: position + 1, label: source.labels[position] };
+      await refresh(localStorage.engine);
       if (session !== opening || !assistant.open) return;
-      summaryRange = entry
-        ? { start: entry.start, end: entry.end, label: entry.record.title || range.label }
-        : range;
-      $('summaryTitle').textContent = summaryRange.label;
-      $('readingSummary').style.setProperty('--size', $('page').style.getPropertyValue('--size'));
-      if (summary) await loadDraft(entry, true);
-      else
-        await translator.load(
-          services.find((s) => s.id === $('engine').value),
-          true,
-        );
+      await translator.load(services.find((s) => s.id === $('engine').value), true);
     } finally {
       if (session === opening) assistant.querySelector('section').inert = false;
     }
-    if (
-      session === opening &&
-      !entry &&
-      summary &&
-      assistant.open &&
-      !$('answer').value &&
-      services.find((s) => s.id === $('engine').value)?.connected
-    )
-      $('generate').click();
   }
   $('summary').onclick = () => openAssistant('summary');
   $('ai').onclick = () => openAssistant('translate');
+  function summaryLoadError(error, retry) {
+    retrySummaryLoad = retry;
+    summaryStatus('error', 'آماده‌سازی خلاصه انجام نشد', error.message);
+    $('generate').textContent = 'تلاش دوباره';
+    $('generate').disabled = false;
+  }
+  async function reloadDraft() {
+    retrySummaryLoad = undefined;
+    try {
+      await loadDraft();
+    } catch (error) {
+      if (task === 'summary' && assistant.open) summaryLoadError(error, reloadDraft);
+    }
+  }
   async function loadDraft(entry, findSaved = false) {
     if (task === 'translate') return translator.load(services.find((s) => s.id === $('engine').value));
     const id = ++version;
@@ -362,36 +430,48 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     $('answer').disabled = true;
     $('generate').disabled = true;
     const draft = entry?.record || (await db.get('drafts', key));
-    if (id !== version) return;
+    if (id !== version || !assistant.open) return;
     $('answer').disabled = false;
     $('generate').disabled = false;
     partial = draft?.partial;
+    summaryReady = true;
+    savedFocus = draft?.focus || '';
+    savedLength = Object.hasOwn(summaryLengths, draft?.length) ? Number(draft.length) : 2;
+    if (draft) {
+      $('summaryFocus').value = savedFocus;
+      lengthInput.value = savedLength;
+      updateSummaryLength();
+    }
     savedText = $('answer').value = draft?.text || '';
-    $('job').textContent = partial ? 'بخشی از کار ذخیره شده است.' : draft ? 'پیش‌نویس ذخیره‌شده' : '';
     $('generate').textContent = !services.find((s) => s.id === engine).connected
       ? 'اتصال به سرویس'
       : partial
         ? 'ادامه'
         : draft
           ? 'تولید دوباره'
-          : 'شروع';
-    if (task === 'summary') readMode();
-    else display();
+          : 'خلاصه‌سازی';
+    readMode();
   }
-  $('trEnd').onchange = $('trScope').onchange = $('part').onchange = () => loadDraft();
+  $('trEnd').onchange = $('trScope').onchange = $('part').onchange = reloadDraft;
   $('engine').onchange = () => {
     localStorage.engine = $('engine').value;
-    loadDraft();
+    reloadDraft();
   };
-  async function save() {
+  async function save(focus = savedFocus, length = savedLength) {
     const record = { text: $('answer').value, partial };
     if (task === 'summary') {
       record.title = summaryRange.label;
       record.updated = Date.now();
+      if (focus) record.focus = focus;
+      record.length = length;
     }
     await db.put('drafts', record, key);
     if (task === 'summary') onSummary(key.split(':')[0]);
-    if (task === 'summary') savedText = record.text;
+    if (task === 'summary') {
+      savedText = record.text;
+      savedFocus = focus;
+      savedLength = length;
+    }
   }
 
   function readableText() {
@@ -419,7 +499,12 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   };
   function stop() {
+    if (interrupted) return;
     interrupted = true;
+    if (task === 'summary') {
+      summaryStatus('busy', 'در حال توقف…');
+      $('generate').disabled = true;
+    }
     api.stop();
   }
   function closeAssistant() {
@@ -440,18 +525,21 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
   $('generate').onclick = async () => {
     if (running) return stop();
     if (translator.busy) return translator.cancel();
+    if (task === 'summary' && retrySummaryLoad) return retrySummaryLoad();
     const engine = $('engine').value;
     const service = services.find((s) => s.id === engine);
     if (!service?.connected) return $('configure').click();
     if (task === 'translate') return translator.generate(service);
     if (task === 'summary' && storedModel !== service.model) {
-      await loadDraft();
+      await reloadDraft();
       return notify('مدل سرویس تغییر کرده است. برای استفاده از مدل فعلی، شروع را بزنید.');
     }
     if ($('answer').value && !partial && !confirm('متن فعلی با نتیجهٔ جدید جایگزین شود؟')) return;
     const summary = task === 'summary';
     const previous = savedText;
     const keepPrevious = summary && previous && !partial;
+    const focus = $('summaryFocus').value.trim();
+    const length = Number(lengthInput.value);
     const controls = ['engine', 'part', 'configure', 'answer'];
     running = true;
     interrupted = false;
@@ -460,6 +548,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     if (summary) {
       options(false);
       if (keepPrevious) $('answer').value = '';
+      summaryStatus('busy', 'در حال خواندن فصل', 'متن فصل برای خلاصه‌سازی آماده می‌شود…');
       display();
     }
     try {
@@ -476,25 +565,26 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
       let n = partial || 0;
       for (; n < chunks.length; n++) {
         if (interrupted) throw Error('متوقف شد.');
-        $('job').textContent =
-          'پردازش ' + (n + 1).toLocaleString('fa') + ' از ' + chunks.length.toLocaleString('fa');
-        const result = await call(api.generate(engine, task, chunks[n]));
+        summaryStatus('busy', 'در حال خلاصه‌سازی',
+          'پردازش قسمت ' + (n + 1).toLocaleString('fa') + ' از ' + chunks.length.toLocaleString('fa'),
+          { done: n, total: chunks.length });
+        const result = await call(api.generate(engine, task, chunks[n], focus, length));
         if (interrupted) throw Error('متوقف شد.');
         $('answer').value = (n ? $('answer').value + '\n\n' : '') + result;
         partial = n + 1 < chunks.length || (task === 'summary' && chunks.length > 1) ? n + 1 : 0;
         if (summary) display();
-        if (!keepPrevious || !partial) await save();
+        if (!keepPrevious || !partial) await save(focus, length);
       }
       if (interrupted) throw Error('متوقف شد.');
       if (task === 'summary' && chunks.length > 1) {
-        $('job').textContent = 'در حال جمع‌بندی فصل…';
+        summaryStatus('busy', 'در حال جمع‌بندی فصل', 'خلاصه‌های بخش‌ها در یک متن یکپارچه می‌شوند…');
         let draft = $('answer').value;
         for (let pass = 0; pass < 4; pass++) {
           const pieces = splitText(draft, 15000);
           const summaries = [];
           for (const piece of pieces) {
             if (interrupted) throw Error('متوقف شد.');
-            summaries.push(await call(api.generate(engine, 'summary', piece)));
+            summaries.push(await call(api.generate(engine, 'summary', piece, focus, length)));
           }
           draft = summaries.join('\n\n');
           if (pieces.length === 1) break;
@@ -502,21 +592,22 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
         if (interrupted) throw Error('متوقف شد.');
         $('answer').value = draft;
         partial = 0;
-        await save();
+        await save(focus, length);
       }
-      $('job').textContent = summary ? 'ذخیره‌شده در خلاصه‌های این کتاب' : 'پیش‌نویس ذخیره شد.';
+      summaryStatus('saved', 'خلاصه آماده و ذخیره شد');
     } catch (error) {
       if (keepPrevious) {
         $('answer').value = previous;
         partial = 0;
       }
-      if (summary && !$('answer').value) options(true);
-      $('job').textContent = error.message;
+      if (interrupted) summaryStatus('idle', 'خلاصه‌سازی متوقف شد', partial ? 'می‌توانید از همین‌جا ادامه دهید.' : '');
+      else summaryStatus('error', 'خلاصه‌سازی به پایان نرسید', error.message);
     } finally {
       running = false;
       if (summary) display();
       for (const id of controls) $(id).disabled = false;
-      $('generate').textContent = partial ? 'ادامه' : $('answer').value ? 'تولید دوباره' : 'شروع';
+      $('generate').disabled = false;
+      $('generate').textContent = partial ? 'ادامه' : $('answer').value ? 'تولید دوباره' : 'خلاصه‌سازی';
     }
   };
   return { listSummaries, summaries, prepare, clearKey, resume };

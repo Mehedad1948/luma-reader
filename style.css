@@ -1909,6 +1909,7 @@ footer :is(#prev, #next):is(:hover, :focus-visible) {
   font-weight: 400;
 }
 #chapters .chapter-translation {
+  order: -1;
   flex-shrink: 0;
   white-space: nowrap;
   font-size: 11px;
@@ -2034,19 +2035,21 @@ footer :is(#prev, #next):is(:hover, :focus-visible) {
   padding: 12px;
 }
 #assistant.summary {
-  width: min(780px, 92vw);
-  background: var(--bg);
+  --summary-gutter: clamp(16px, 3.5vw, 36px);
+  width: min(730px, 94vw);
+  background: var(--card);
   max-height: 90dvh;
+  border-radius: 24px;
 }
 #assistant.summary[open] {
   display: flex;
   flex-direction: column;
 }
 #assistant.summary header {
-  background: var(--bg);
+  background: linear-gradient(110deg, var(--card), color-mix(in srgb, var(--tint) 48%, var(--card)));
   flex: none;
-  gap: 4px;
-  padding: 10px 18px;
+  gap: 6px;
+  padding: 12px var(--summary-gutter);
 }
 #assistant.summary header h2 {
   color: var(--accent);
@@ -2064,16 +2067,17 @@ footer :is(#prev, #next):is(:hover, :focus-visible) {
   gap: 0;
 }
 #assistant.summary section > .row {
-  padding: 12px 24px;
+  padding: 12px var(--summary-gutter);
   flex-shrink: 0;
+  flex-wrap: wrap;
 }
 #assistant.summary #notice {
-  padding: 0 24px 12px;
+  padding: 0 var(--summary-gutter) 12px;
 }
 #assistant.summary :is(#actions, #editActions) {
   border-top: 1px solid var(--line);
   justify-content: flex-start;
-  background: var(--card);
+  background: var(--bg);
   gap: 8px;
 }
 #assistant.summary #actions button {
@@ -2093,15 +2097,16 @@ footer :is(#prev, #next):is(:hover, :focus-visible) {
   overflow: auto;
   overscroll-behavior: contain;
   user-select: text;
-  padding: 26px clamp(28px, 4.2vw, 56px) 28px;
+  padding: 0 var(--summary-gutter) 24px;
   min-height: 0;
   outline-offset: -3px;
 }
 #summaryTitle {
-  font-size: 1.25em;
-  line-height: 1.6;
-  color: var(--muted);
-  font-weight: 650;
+  padding: 20px var(--summary-gutter) 12px;
+  font-size: clamp(19px, 3vw, 25px);
+  line-height: 1.45;
+  font-weight: 720;
+  overflow-wrap: anywhere;
 }
 #summaryTitle:dir(ltr) {
   font-family: Georgia, serif;
@@ -2112,6 +2117,147 @@ footer :is(#prev, #next):is(:hover, :focus-visible) {
   font-size: clamp(18px, var(--size, 20px), 28px);
   line-height: 2.06;
   overflow-wrap: anywhere;
+}
+#summaryState,
+#summaryComposer {
+  margin: 0 var(--summary-gutter) 16px;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+.summary-state-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--accent);
+}
+#summaryState .translation-spinner {
+  flex: none;
+}
+#summaryState:not([data-state='busy']) .translation-spinner {
+  display: none;
+}
+#summaryState[data-state='error'] {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
+  background: color-mix(in srgb, var(--danger) 6%, var(--card));
+}
+#summaryState[data-state='error'] .summary-state-heading {
+  color: var(--danger);
+}
+#summaryState[data-state='saved'] {
+  background: color-mix(in srgb, var(--tint) 45%, var(--card));
+}
+#summaryStateDetail {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+#summaryStateDetail:empty {
+  display: none;
+}
+#summaryProgress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  margin-block-start: 10px;
+  accent-color: var(--accent);
+}
+.summary-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#summaryComposer label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-weight: 700;
+}
+#summaryComposer label small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.summary-length {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  margin-block-end: 14px;
+  padding-block-end: 12px;
+  border-bottom: 1px solid var(--line);
+}
+#summaryLengthValue {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+#summaryLength,
+.summary-length-labels,
+#summaryLengthHint {
+  grid-column: 1 / -1;
+}
+#summaryComposer #summaryLength {
+  appearance: none;
+  width: 100%;
+  height: 34px;
+  margin: 3px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+#summaryLength::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to left,
+    var(--accent) var(--summary-length-fill, 50%),
+    var(--line) var(--summary-length-fill, 50%));
+}
+#summaryLength::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border: 3px solid var(--card);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+#summaryComposer #summaryLength:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.summary-length-labels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  color: var(--muted);
+  font-size: 12px;
+}
+.summary-length-labels span:nth-child(2) {
+  text-align: center;
+}
+.summary-length-labels span:last-child {
+  text-align: end;
+}
+#summaryLengthHint {
+  margin-block-start: 5px;
+}
+#summaryComposer #summaryFocus {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  max-height: 140px;
+  margin-block: 7px;
+  resize: vertical;
+  background: var(--card);
 }
 #summaryContent :is(h1, h2, h3, h4, h5, h6) {
   color: var(--accent);
@@ -2149,11 +2295,6 @@ footer :is(#prev, #next):is(:hover, :focus-visible) {
   margin-bottom: 0;
 }
 #assistant.summary #job {
-  padding: 6px 24px 9px;
-  color: var(--muted);
-  font-size: 13px;
-}
-#assistant.summary #job:empty {
   display: none;
 }
 #assistant.summary #answer {

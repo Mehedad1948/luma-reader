@@ -597,9 +597,34 @@
             <div dir="auto" id="oldText"></div>
           </details>
         </div>
+        <h1 id="summaryTitle" dir="auto" hidden></h1>
+        <div id="summaryState" hidden>
+          <div class="summary-state-heading">
+            <span class="translation-spinner" aria-hidden="true"></span>
+            <strong id="summaryStateTitle"></strong>
+          </div>
+          <p id="summaryStateDetail" dir="auto"></p>
+          <progress id="summaryProgress" aria-label="پیشرفت خلاصه‌سازی" hidden></progress>
+        </div>
+        <div class="summary-announcement" id="summaryAnnouncement" role="status" aria-atomic="true"></div>
         <div id="readingSummary" tabindex="0" hidden>
-          <h1 id="summaryTitle" dir="auto"></h1>
           <article id="summaryContent" aria-label="متن خلاصه"></article>
+        </div>
+        <div id="summaryComposer" hidden>
+          <div class="summary-length">
+            <label for="summaryLength">حجم خلاصه</label>
+            <output id="summaryLengthValue" for="summaryLength" aria-live="off">۲ تا ۳ بند کوتاه</output>
+            <input id="summaryLength" type="range" min="1" max="3" step="1" value="2" dir="rtl"
+              aria-describedby="summaryLengthHint" aria-valuetext="متعادل، ۲ تا ۳ بند کوتاه" />
+            <div class="summary-length-labels" aria-hidden="true">
+              <span>یک بند</span><span>متعادل</span><span>مفصل</span>
+            </div>
+            <small id="summaryLengthHint" class="hint" hidden>ادامهٔ خلاصه با حجم انتخاب‌شدهٔ همین پیش‌نویس انجام می‌شود.</small>
+          </div>
+          <label for="summaryFocus">تمرکز خلاصه <small>اختیاری</small></label>
+          <textarea id="summaryFocus" dir="auto" rows="2" maxlength="500"
+            aria-describedby="summaryFocusHint" placeholder="مثلاً نقش آیین‌های تشرف یا دیدگاه‌های مختلف دربارهٔ هرم"></textarea>
+          <small id="summaryFocusHint" class="hint"></small>
         </div>
         <textarea
           aria-label="ویرایش متن"

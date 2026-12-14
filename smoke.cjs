@@ -14,10 +14,18 @@ process.env.CLAUDE_CONFIG_DIR = profile;
 // Intercept all model calls in this process. No provider account is used.
 let calls = 0;
 let malformed = false;
+let failSummary = false;
+let summaryInstruction = '';
 global.fetch = async (url, options) => {
   assert.equal(new URL(url).hostname, 'integrate.api.nvidia.com');
+  const { messages } = JSON.parse(options.body);
+  const [instruction, input] = messages;
+  if (instruction.content.startsWith('Summarize')) {
+    summaryInstruction = instruction.content;
+    if (failSummary) return new Response(null, { status: 429 });
+  }
   calls++;
-  const message = JSON.parse(options.body).messages[1].content;
+  const message = input.content;
   if (message.startsWith('{"glossary":')) {
     if (malformed) return Response.json({ choices: [{ message: { content: '{}' } }] });
     const { units } = JSON.parse(message);
@@ -200,12 +208,29 @@ app.once('browser-window-created', (_, win) => {
       await exec("el('languageMode').value='source';el('languageMode').dispatchEvent(new Event('change'))");
       await until("!document.querySelector('.tr-line')&&!!document.querySelector('article h1')");
       await exec("el('summary').click()");
+      await until("!el('summaryComposer').hidden && !el('generate').disabled");
+      failSummary = true;
+      assert(await exec(`
+        el('summaryFocus').value='نقش رودخانه';
+        el('summaryLength').value=1;
+        el('summaryLength').dispatchEvent(new Event('input'));
+        if (!el('summaryLengthValue').textContent.includes('۱ بند')) throw Error('Summary length display did not update');
+        el('generate').click();
+        el('summaryState').dataset.state === 'busy'
+      `));
+      await until("el('summaryState').dataset.state==='error' && !el('generate').disabled");
+      assert(await exec("el('summaryStateDetail').textContent.includes('سهمیه') && el('summaryFocus').value==='نقش رودخانه'"));
+      failSummary = false;
+      await exec("el('generate').click()");
       await until(
         "el('part').hidden && el('summaryTitle').textContent.includes('سنگ') && el('answer').value.includes('3')",
       );
       await until(
         "el('answer').hidden && !!el('summaryContent').querySelector('strong') && !el('editSummary').hidden",
       );
+      assert(summaryInstruction.includes('نقش رودخانه'));
+      assert(summaryInstruction.includes('exactly one short paragraph'));
+      assert(await exec("el('summaryState').dataset.state==='saved'"));
       await snap('summary');
       await exec("el('editSummary').click();el('answer').value='لغو';el('cancelEdit').click()");
       assert(await exec("el('answer').hidden && el('summaryContent').textContent.includes('آزمایشی')"));
@@ -222,6 +247,7 @@ app.once('browser-window-created', (_, win) => {
       await exec("el('summariesPane').querySelector('button').click()");
       await until("el('summaryContent').textContent.includes('یادداشت من') && el('answer').hidden");
       await until("el('answer').value.includes('آزمایشی') && !el('answer').disabled");
+      assert(await exec("el('summaryLength').value==='1'"));
       assert.equal(calls, 3);
       await exec("el('assistant').close();el('summary').click()");
       await until("el('answer').value.includes('3') && !el('answer').disabled");
