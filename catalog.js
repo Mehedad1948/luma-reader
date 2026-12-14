@@ -92,7 +92,7 @@ const stopWords = new Set(
 );
 const words = (text) => text.split(/[^\p{L}\p{N}]+/u);
 function lexicalBoost(text, needle, terms) {
-  if (text.includes(needle)) return 0.1;
+  if (text.includes(needle)) return words(needle).filter(Boolean).length === 1 ? 0.28 : 0.1;
   if (!terms.length) return 0;
   const tokens = new Set(words(text));
   let count = 0;

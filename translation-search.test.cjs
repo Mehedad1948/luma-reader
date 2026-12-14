@@ -42,6 +42,18 @@ test('Persian retrieval keeps the current revision, scope and sharing permission
         true,
       );
     }
+    db.prepare('INSERT INTO sections VALUES(?,?,?,?,?)').run(bookId, 0, 'Chapter 1', 'Chapter 1', 0);
+    const originalVector = new Float32Array(384);
+    originalVector[0] = 0.79;
+    db.prepare('INSERT INTO passages VALUES(?,?,?,?,?,?,?)').run(
+      bookId,
+      0,
+      0,
+      0,
+      'دریانوردی در روزگار باستان',
+      'دریانوردی در روزگار باستان',
+      originalVector,
+    );
     const [exact] = search(db, scope, undefined, false);
     assert.equal(exact.section, 1);
     assert.equal(exact.language, 'fa');
@@ -55,13 +67,15 @@ test('Persian retrieval keeps the current revision, scope and sharing permission
     const vector = new Float32Array(384);
     vector[0] = 1;
     const orthogonal = new Float32Array(384);
-    orthogonal[1] = 1;
+    orthogonal[0] = 0.95;
+    orthogonal[1] = Math.sqrt(1 - 0.95 ** 2);
     const job = pendingTranslation(db, scope, true);
     assert(putTranslationVectors(db, { ...job, vectors: [vector] }, true));
     assert(
       putTranslationVectors(db, { ...pendingTranslation(db, scope, true), vectors: [orthogonal] }, true),
     );
     assert.equal(pendingTranslation(db, scope, true), undefined);
+    assert.equal(search(db, { bookId, query: 'باستان', language: 'both' }, vector)[0].language, 'source');
     assert.equal(
       search(db, { ...scope, query: 'داستان یک سرزمین ناپدید شده' }, vector)[0].unitId,
       exact.unitId,
