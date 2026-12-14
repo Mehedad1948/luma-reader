@@ -314,7 +314,6 @@
         <button id="toc" title="فهرست" aria-controls="sidebar" aria-expanded="false">
           <i data-icon="List"></i>
         </button>
-        <strong id="booktitle" dir="auto"></strong>
         <button aria-controls="sidebar" aria-expanded="false" id="searchBook" title="جست‌وجو در کتاب">
           <i data-icon="Search"></i>
         </button>
@@ -322,6 +321,7 @@
         <button id="highlight" title="هایلایت متن انتخاب‌شده یا مرور هایلایت‌ها">
           <i data-icon="Highlighter"></i>
         </button>
+        <strong id="booktitle" dir="auto"></strong>
         <button id="speak" title="خوانش صوتی با صدای دستگاه"><i data-icon="Volume2"></i></button>
         <button
           id="readingButton"
@@ -334,7 +334,6 @@
         <button id="focusMode" aria-label="مطالعهٔ متمرکز" aria-keyshortcuts="F" title="مطالعهٔ متمرکز (F)">
           <i data-icon="Maximize"></i>
         </button>
-        <button class="theme" title="تغییر پوسته"><i data-icon="Moon"></i></button>
         <button id="summary" class="tint" title="خلاصه با سرویس هوش مصنوعی انتخابی">
           <i data-icon="Sparkles"></i><span>خلاصهٔ این فصل</span>
         </button>
@@ -415,6 +414,13 @@
         ><button popovertarget="readingOptions" popovertargetaction="hide" aria-label="بستن">
           <i data-icon="X"></i>
         </button>
+      </div>
+      <div class="row themeRow">
+        <label for="readingTheme">پوسته</label>
+        <select id="readingTheme">
+          <option value="light">روشن</option>
+          <option value="dark">تیره</option>
+        </select>
       </div>
       <div class="row sizeRow">
         <span id="sizeLabel">اندازهٔ متن</span>

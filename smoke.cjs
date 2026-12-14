@@ -163,9 +163,10 @@ app.once('browser-window-created', (_, win) => {
       await exec("document.querySelector('p .tr-action').click()");
       await until("!!document.querySelector('p .tr-original:not([hidden])')");
       await snap('translated');
-      await exec("document.querySelector('.tools .theme').click()");
+      await exec("el('readingButton').click(); el('readingTheme').value='dark'; el('readingTheme').dispatchEvent(new Event('change')); el('readingOptions').hidePopover()");
+      assert(await exec("document.documentElement.classList.contains('dark') && localStorage.theme==='dark'"));
       await snap('reader-dim');
-      await exec("document.querySelector('.tools .theme').click()");
+      await exec("el('readingTheme').value='light'; el('readingTheme').dispatchEvent(new Event('change'))");
       await exec("selectPiece('#page p .tr-line',8)");
       await until("!el('selectionBar').hidden");
       await exec("ink('sky')");

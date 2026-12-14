@@ -154,13 +154,17 @@ const assistant = setupAI(
   (id) => research.sync(id, 'summaries'),
   bilingual.switchTo,
 );
-document.documentElement.classList.toggle('dark', localStorage.theme === 'dark');
-document.querySelectorAll('.theme').forEach(
-  (el) =>
-    (el.onclick = () => {
-      localStorage.theme = document.documentElement.classList.toggle('dark') ? 'dark' : 'light';
-    }),
-);
+const readingTheme = $('readingTheme');
+const initialTheme = localStorage.theme === 'dark' ? 'dark' : 'light';
+document.documentElement.classList.toggle('dark', initialTheme === 'dark');
+readingTheme.value = initialTheme;
+function changeTheme(theme) {
+  document.documentElement.classList.toggle('dark', theme === 'dark');
+  readingTheme.value = theme;
+  localStorage.theme = theme;
+}
+readingTheme.onchange = () => changeTheme(readingTheme.value);
+document.querySelector('.theme').onclick = () => changeTheme(readingTheme.value === 'dark' ? 'light' : 'dark');
 if (navigator.platform.startsWith('Mac')) document.querySelector('kbd').textContent = '⌘ K';
 $('hero').style.backgroundImage = 'url(' + artwork(0, '', true) + ')';
 
