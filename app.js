@@ -1,3 +1,4 @@
+import { setupImages } from './image-viewer.js';
 import { translation } from './translation-source.js';
 import { setupHighlights } from './highlights.js';
 import { setupReading } from './reading.js';
@@ -107,6 +108,7 @@ function notify(message) {
   $('toast').showPopover();
   toastTimer = setTimeout(() => $('toast').hidePopover(), 4000);
 }
+const decorateImages = setupImages({ $, button, notify, fa });
 function panel(title, ...children) {
   $('panel').querySelector('h2').textContent = title;
   $('inside').replaceChildren(...children);
@@ -162,7 +164,8 @@ function changeTheme(theme) {
   localStorage.theme = theme;
 }
 readingTheme.onchange = () => changeTheme(readingTheme.value);
-document.querySelector('.theme').onclick = () => changeTheme(readingTheme.value === 'dark' ? 'light' : 'dark');
+document.querySelector('.theme').onclick = () =>
+  changeTheme(readingTheme.value === 'dark' ? 'light' : 'dark');
 if (navigator.platform.startsWith('Mac')) document.querySelector('kbd').textContent = '⌘ K';
 $('hero').style.backgroundImage = 'url(' + artwork(0, '', true) + ')';
 
@@ -536,6 +539,7 @@ async function render(index, offset = 0, fragment = '', originalOnly = false) {
       ...Array.from(page.querySelectorAll('img'), (img) => img.decode()),
     ]);
     if (id !== renderId) return;
+    decorateImages(page);
     highlights.paint();
     view.scrollTop = offset * (view.scrollHeight - view.clientHeight);
     view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
@@ -624,7 +628,9 @@ async function refreshChapterStatus() {
   try {
     const progress = await translation(book.id, 'progress');
     if (active !== book || request !== chapterStatusRequest) return;
-    const complete = new Set(progress.filter(({ total, done }) => total > 0 && done === total).map(({ part }) => part));
+    const complete = new Set(
+      progress.filter(({ total, done }) => total > 0 && done === total).map(({ part }) => part),
+    );
     for (const badge of $('chapters').querySelectorAll('.chapter-translation')) {
       badge.hidden = !complete.has(Number(badge.parentElement.dataset.part));
     }

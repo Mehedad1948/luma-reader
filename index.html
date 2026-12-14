@@ -440,6 +440,22 @@
         عرض ستون برای ترجمه است. اندازهٔ صفحهٔ اصلی را با دکمه‌های − و + تغییر دهید.
       </p>
     </div>
+    <dialog id="imageViewer" aria-labelledby="imageViewerTitle">
+      <div id="imageSurface">
+        <header>
+          <h2 id="imageViewerTitle" dir="auto">نمایش تصویر</h2>
+          <div id="imageZoom" dir="ltr" role="group" aria-label="بزرگ‌نمایی"></div>
+          <div id="imageActions" role="group" aria-label="عملیات تصویر"></div>
+        </header>
+        <div id="imageStage" tabindex="0" aria-label="تصویر بزرگ‌شده" aria-describedby="imageHint">
+          <img id="viewerImage" alt="" draggable="false" />
+        </div>
+        <footer>
+          <span id="imageHint">زوم با چرخ ماوس یا دوبار کلیک · جابه‌جایی با کشیدن تصویر</span>
+          <span id="imageStatus" role="status"></span>
+        </footer>
+      </div>
+    </dialog>
     <dialog id="translationEdit" aria-labelledby="trTitle">
       <header>
         <h2 id="trTitle">ترجمهٔ فارسی</h2>

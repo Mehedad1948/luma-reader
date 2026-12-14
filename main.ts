@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, safeStorage, shell, Menu } from 'electron';
+import { app, BrowserWindow, ipcMain, safeStorage, shell, Menu, clipboard, ClipboardItem } from 'electron';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readFile, writeFile, rename, rm } from 'node:fs/promises';
@@ -121,7 +121,7 @@ function handle(channel: string, fn: (...args: any[]) => unknown) {
   ipcMain.handle(channel, async (event, ...args) => {
     if (event.senderFrame !== event.sender.mainFrame || event.senderFrame.url !== pathToFileURL(entry).href)
       return;
-    if (channel !== 'index' && args.length && !services.has(args[0])) return;
+    if (channel !== 'index' && channel !== 'copyImage' && args.length && !services.has(args[0])) return;
     try {
       return { value: await fn(...args) };
     } catch (error) {
@@ -130,6 +130,20 @@ function handle(channel: string, fn: (...args: any[]) => unknown) {
     }
   });
 }
+
+handle('copyImage', (data: Uint8Array) => {
+  const invalid = () => Error('کپی تصویر انجام نشد.');
+  if (!(data instanceof Uint8Array) || data.byteLength < 33 || data.byteLength > 70_000_000)
+    throw invalid();
+  const png = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
+  if (png.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' || png.toString('ascii', 12, 16) !== 'IHDR')
+    throw invalid();
+  const width = png.readUInt32BE(16);
+  const height = png.readUInt32BE(20);
+  if (!width || !height || width * height > 16_000_000) throw invalid();
+  const image = new Blob([Uint8Array.from(data)], { type: 'image/png' });
+  return clipboard.write([new ClipboardItem({ 'image/png': image })]);
+});
 
 handle('services', () =>
   Array.from(services, ([id, service]) => ({
@@ -191,9 +205,14 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (event) => event.preventDefault());
   win.webContents.on('destroyed', () => job?.abort());
-  win.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) =>
-    callback(false),
-  );
+  win.webContents.session.setPermissionRequestHandler((contents, permission, callback, details) => {
+    callback(
+      permission === 'fullscreen' &&
+        contents === win.webContents &&
+        details.isMainFrame &&
+        details.requestingUrl === pathToFileURL(entry).href,
+    );
+  });
   void win.loadFile(entry);
 }
 
