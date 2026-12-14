@@ -3,6 +3,8 @@
 <p align="center" dir="rtl"><strong>کتاب‌خوان و ابزار پژوهش فارسی و انگلیسی برای ویندوز و مک</strong></p>
 <p align="center" lang="en">A local EPUB and PDF reader with bilingual translation, cited answers, and MCP integration.</p>
 
+<p align="center"><img src="docs/screenshots/home.png" alt="صفحهٔ اصلی لوما با کتابخانهٔ فارسی و انگلیسی، جلد کتاب‌ها و گزینهٔ ادامهٔ مطالعه" width="880"></p>
+
 <div dir="rtl" lang="fa">
 
 ## جست‌وجوی آفلاین و پاسخ با استناد

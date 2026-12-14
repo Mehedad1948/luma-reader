@@ -556,6 +556,23 @@
             <progress id="translationBar" max="100" aria-label="پیشرفت ترجمه"></progress>
             <small id="translationProgressDetail">در حال آماده‌سازی متن…</small>
           </div>
+          <details id="mcpTranslation" class="mcp-translation">
+            <summary>
+              <span><i data-icon="Cable" aria-hidden="true"></i> ترجمه با ایجنت خودتان <bdi>MCP</bdi></span>
+              <small>برای ایجنت متصل به لوما، یک پرامپت آماده کپی کنید.</small>
+            </summary>
+            <div class="mcp-translation-body">
+              <p class="hint">پرامپت را در گفت‌وگو با ایجنت متصل به لوما بفرستید تا ترجمهٔ این محدوده را در کتاب ذخیره کند.</p>
+              <label for="mcpTranslationPrompt">پرامپت ترجمه <span id="mcpTranslationScope" dir="auto"></span></label>
+              <textarea id="mcpTranslationPrompt" rows="4" readonly></textarea>
+              <div class="mcp-translation-actions">
+                <button type="button" class="tint" id="copyMcpTranslation" disabled>کپی پرامپت</button>
+                <span id="mcpTranslationFeedback" class="hint" role="status"></span>
+              </div>
+              <p class="hint">برای راه‌اندازی، ایجنت را در «اتصال MCP» به لوما وصل کنید و در «دسترسی منابع»، گزینهٔ «خواندن و افزودن ترجمه» را برای این کتاب فعال کنید.</p>
+              <button type="button" class="link" id="openMcpTranslationSettings">تنظیمات MCP</button>
+            </div>
+          </details>
           <details id="termsPanel">
             <summary>واژه‌نامه و شیوهٔ ترجمهٔ این کتاب</summary>
             <p class="hint">

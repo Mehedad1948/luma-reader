@@ -1,9 +1,9 @@
 ﻿const width = 1080;
-const padding = 104;
-const lineHeight = 74;
-const quoteFont = '520 48px Vazir, sans-serif';
-const sourceFont = '550 26px Vazir, sans-serif';
-const creditFont = '600 23px Vazir, sans-serif';
+const padding = 128;
+const lineHeight = 60;
+const quoteFont = '400 38px Vazir, sans-serif';
+const sourceFont = '500 23px Vazir, sans-serif';
+const creditFont = '450 19px Vazir, sans-serif';
 const credit = 'ساخته‌شده با لوما';
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
@@ -49,49 +49,60 @@ function drawCard(canvas, text, title) {
   });
 
   // Keep the entire selection. The clipboard and canvas have a shared bitmap limit.
-  const height = Math.max(510, 318 + lines.length * lineHeight + (title ? 48 : 0));
+  const contentHeight = 108 + (lines.length - 1) * lineHeight + (title ? 208 : 172);
+  const height = Math.max(380, contentHeight);
   if (width * height > 16_000_000)
     throw Error('متن انتخاب‌شده برای یک تصویر طولانی است. بخش کوتاه‌تری را انتخاب کنید.');
   canvas.width = width;
   canvas.height = height;
   const background = ctx.createLinearGradient(0, 0, width, height);
-  background.addColorStop(0, '#f8f3e7');
-  background.addColorStop(1, '#e8ede1');
+  background.addColorStop(0, '#fbf7ed');
+  background.addColorStop(1, '#e9efe5');
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, width, height);
-  ctx.strokeStyle = '#c9d2c3';
-  ctx.lineWidth = 2;
+  const quoteY = 108 + (height - contentHeight) / 2;
+  const ornamentX = lines[0].dir === 'rtl' ? width - padding + 36 : padding - 36;
+  const ornamentY = quoteY - 16;
+  const ornamentLength = Math.min(114, (lines.length - 1) * lineHeight + 40);
+  const ornament = ctx.createLinearGradient(0, ornamentY, 0, ornamentY + ornamentLength);
+  ornament.addColorStop(0, '#7b9b8b');
+  ornament.addColorStop(1, '#7b9b8b00');
+  ctx.fillStyle = ornament;
+  ctx.fillRect(ornamentX - 1, ornamentY, 2, ornamentLength);
+  ctx.fillStyle = '#628b78';
   ctx.beginPath();
-  ctx.roundRect(32, 32, width - 64, height - 64, 24);
-  ctx.stroke();
+  ctx.moveTo(ornamentX, ornamentY - 5);
+  ctx.lineTo(ornamentX + 5, ornamentY);
+  ctx.lineTo(ornamentX, ornamentY + 5);
+  ctx.lineTo(ornamentX - 5, ornamentY);
+  ctx.closePath();
+  ctx.fill();
 
-  const rtl = direction(text) === 'rtl';
-  const edge = rtl ? width - padding : padding;
-  ctx.fillStyle = '#2c705f';
-  ctx.fillRect(rtl ? edge - 52 : edge, 100, 52, 4);
   ctx.font = quoteFont;
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#233b34';
   lines.forEach((line, i) => {
     ctx.direction = line.dir;
     ctx.textAlign = 'start';
-    ctx.fillText(line.text, line.dir === 'rtl' ? width - padding : padding, 173 + i * lineHeight);
+    ctx.fillText(line.text, line.dir === 'rtl' ? width - padding : padding, quoteY + i * lineHeight);
   });
 
-  ctx.direction = 'rtl';
+  const creditY = height - 62;
+  const titleY = creditY - 36;
+  const dividerY = (title ? titleY : creditY) - 42;
+  ctx.fillStyle = '#9eb6a8';
+  ctx.fillRect(width / 2 - 24, dividerY, 48, 1);
   ctx.textAlign = 'center';
   if (title) {
     ctx.font = sourceFont;
     ctx.direction = direction(title);
     ctx.fillStyle = '#4d655b';
-    ctx.fillText(title, width / 2, height - 167, width - padding * 2);
+    ctx.fillText(title, width / 2, titleY, width - padding * 2);
   }
-  ctx.fillStyle = '#abc1b4';
-  ctx.fillRect(width / 2 - 35, height - 120, 70, 2);
   ctx.direction = 'rtl';
   ctx.font = creditFont;
   ctx.fillStyle = '#406657';
-  ctx.fillText(credit, width / 2, height - 78);
+  ctx.fillText(credit, width / 2, creditY);
 }
 
 export function setupQuoteImage({ $ }) {

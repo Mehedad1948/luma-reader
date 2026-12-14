@@ -101,7 +101,7 @@ export function setupPreferences({ $, node, notify, assistant, index, refresh, d
   }
   $('leaveSettings').onclick = back;
   $('manage').onclick = $('configure').onclick = () => settings();
-  $('goAgents').onclick = () => settings('agents');
+  $('goAgents').onclick = $('openMcpTranslationSettings').onclick = () => settings('agents');
   $('tabSources').onclick = $('pickBooks').onclick = $('moreSources').onclick = () => settings('sources');
   $('settings').addEventListener('servicesChanged', (event) => {
     providers();
