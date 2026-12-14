@@ -1,7 +1,7 @@
 #languageMode {
-  background: var(--bg);
-  color: var(--accent);
-  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  border: 0;
   font-size: 14px;
 }
 #page article.translated-page {
@@ -103,14 +103,14 @@
   margin: 6px 0;
   line-height: 1.9;
 }
-#translationPreview {
-  max-height: 140px;
-  overflow: auto;
-  line-height: 2.05;
-  font-size: 16px;
-  user-select: text;
-  white-space: pre-wrap;
-}
+.translation-progress { padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); }
+.translation-progress-heading { display: flex; align-items: center; gap: 9px; color: var(--accent); }
+.translation-progress-heading span:last-child { margin-inline-start: auto; font-weight: 700; }
+.translation-progress progress { display: block; width: 100%; height: 8px; margin: 13px 0 8px; accent-color: var(--accent); }
+.translation-progress small { color: var(--muted); }
+.translation-spinner { width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: translation-spin .8s linear infinite; }
+@keyframes translation-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .translation-spinner { animation: none; } }
 #assistant:not(.summary) section {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -1353,17 +1353,32 @@ footer {
   min-width: 90px;
   height: 24px;
   margin: 0;
+  appearance: none;
+  background: transparent;
+}
+#seek::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(to left, var(--accent) var(--progress, 0%), var(--line) var(--progress, 0%));
+}
+#seek::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  margin-top: -3.5px;
+  border-radius: 50%;
+  background: var(--accent);
+  transition: transform 0.15s;
+}
+#seek:not(:disabled):is(:hover, :focus-visible)::-webkit-slider-thumb {
+  transform: scale(1.25);
 }
 #seek:disabled {
-  appearance: none;
-  background: var(--accent);
-  border-radius: 4px;
-  height: 5px;
-  opacity: 0.65;
+  opacity: 0.5;
   cursor: default;
 }
 #seek:disabled::-webkit-slider-thumb {
-  appearance: none;
+  visibility: hidden;
 }
 #where {
   min-width: 6em;
@@ -1397,13 +1412,53 @@ footer :is(#prev, #next) svg {
 footer :is(#prev, #next):is(:hover, :focus-visible) {
   color: var(--fg);
 }
-#reader footer {
+#readerFooter {
+  --footer-height: 60px;
+  position: relative;
+  display: block;
+  block-size: var(--footer-height);
+  padding: 0;
+  overflow: clip;
+  transition: block-size 240ms cubic-bezier(0.2, 0.75, 0.3, 1);
+}
+#reader.footer-collapsed #readerFooter {
+  block-size: 35px;
+}
+#footerControls {
+  transition: opacity 160ms ease;
+}
+.footer-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   gap: clamp(4px, 1vw, 16px);
-  padding: 10px 16px;
+  block-size: calc(var(--footer-height) - 1px);
+  padding-inline: 52px;
+}
+#reader.footer-collapsed #footerControls {
+  opacity: 0;
+}
+#footerToggle {
+  position: absolute;
+  z-index: 1;
+  top: 2px;
+  left: 12px;
+  width: 36px;
+  min-height: 30px;
+  padding: 4px;
+  color: var(--muted);
+}
+#footerToggle svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 240ms ease;
+}
+#footerToggle[aria-expanded='false'] svg {
+  transform: rotate(180deg);
 }
 @media (max-width: 1100px) {
-  #reader footer {
-    padding-block: 6px;
+  #readerFooter {
+    --footer-height: 52px;
   }
 }
 #readingOptions,

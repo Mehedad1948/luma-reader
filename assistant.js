@@ -270,12 +270,16 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
   };
   async function openAssistant(mode, entry) {
     if (assistant.open) return;
+    if (translator.busy && (mode !== 'translate' || current().active !== translator.book)) {
+      notify('ترجمه در حال انجام است. پس از پایان آن دوباره تلاش کنید.');
+      return;
+    }
     const session = ++opening;
     const { source, active } = current();
-    const position = entry?.start ?? active.position;
+    const position = translator.busy ? translator.part : (entry?.start ?? active.position);
     const summary = mode === 'summary';
     task = mode;
-    translator.reset();
+    if (!translator.busy) translator.reset();
     assistant.classList.toggle('summary', summary);
     editing = false;
     savedText = '';
@@ -420,7 +424,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
   }
   function closeAssistant() {
     if (writing) return;
-    if (translator.busy) return translator.cancel();
+    if (translator.busy) return assistant.close();
     if (running) return stop();
     if (editing) {
       if ($('answer').value === savedText || confirm('از تغییرات ذخیره‌نشده صرف‌نظر شود؟')) readMode();
@@ -435,6 +439,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
   assistant.querySelector('.close').onclick = closeAssistant;
   $('generate').onclick = async () => {
     if (running) return stop();
+    if (translator.busy) return translator.cancel();
     const engine = $('engine').value;
     const service = services.find((s) => s.id === engine);
     if (!service?.connected) return $('configure').click();

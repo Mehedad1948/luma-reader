@@ -37,6 +37,7 @@ import {
   Minus,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   X,
   Settings,
   Copy,
@@ -81,6 +82,7 @@ const icons = {
   Minus,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   X,
   Settings,
   Copy,
@@ -116,6 +118,20 @@ function panel(title, ...children) {
   if (!$('panel').open) $('panel').showModal();
 }
 document.querySelectorAll('.close').forEach((el) => (el.onclick = () => el.closest('dialog').close()));
+document.querySelectorAll('dialog').forEach((dialog) => {
+  const outside = (event) => {
+    const rect = dialog.getBoundingClientRect();
+    return event.target === dialog &&
+      (event.clientX < rect.left || event.clientX > rect.right ||
+        event.clientY < rect.top || event.clientY > rect.bottom);
+  };
+  let pressedOutside = false;
+  dialog.addEventListener('pointerdown', (event) => (pressedOutside = outside(event)));
+  dialog.addEventListener('click', (event) => {
+    if (pressedOutside && outside(event)) dialog.requestClose();
+    pressedOutside = false;
+  });
+});
 const db = await openDB('luma', 2, {
   upgrade(db) {
     for (const name of ['files', 'books', 'settings', 'drafts', 'vectors'])
@@ -453,6 +469,24 @@ function draw() {
 
 const view = $('viewport');
 const reading = setupReading({ $, current: () => active, render, fa });
+const footerToggle = $('footerToggle');
+const footerControls = $('footerControls');
+function setFooterExpanded(expanded) {
+  const offset = view.scrollTop;
+  $('reader').classList.toggle('footer-collapsed', !expanded);
+  footerControls.inert = !expanded;
+  const label = expanded ? 'جمع‌کردن نوار پایین' : 'باز کردن نوار پایین';
+  footerToggle.title = label;
+  footerToggle.setAttribute('aria-label', label);
+  footerToggle.setAttribute('aria-expanded', String(expanded));
+  if (active) view.scrollTop = offset;
+}
+setFooterExpanded(localStorage.readerFooter !== 'collapsed');
+footerToggle.onclick = () => {
+  const expanded = footerToggle.getAttribute('aria-expanded') === 'false';
+  setFooterExpanded(expanded);
+  localStorage.readerFooter = expanded ? 'expanded' : 'collapsed';
+};
 const highlights = setupHighlights({
   $,
   node,

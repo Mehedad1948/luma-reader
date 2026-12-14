@@ -566,9 +566,7 @@ app.once('browser-window-created', (_, win) => {
       await exec("el('ai').click()");
       await until("el('assistant').open && !el('generate').disabled");
       await exec("el('generate').click()");
-      await until(
-        "el('translationPreview').textContent.includes('آزمایشی')&&!el('readTranslation').disabled",
-      );
+      await until("el('answer').value.includes('آزمایشی')&&!el('readTranslation').disabled");
       await exec("el('readTranslation').click()");
       await until("document.querySelector('.translated-page') && !document.querySelector('.pdf')");
       await exec("el('languageMode').value='both';el('languageMode').dispatchEvent(new Event('change'))");

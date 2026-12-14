@@ -14,6 +14,7 @@ export function setupReading({ $, current, render, fa }) {
     const text = percent(value);
     const label = (whole ? 'کتاب' : localLabel()) + ' ' + text;
     if (where.textContent !== label) where.textContent = label;
+    slider.style.setProperty('--progress', Math.max(0, Math.min(1, value)) * 100 + '%');
     slider.setAttribute('aria-valuetext', text);
   }
   function refresh() {

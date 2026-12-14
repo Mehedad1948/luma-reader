@@ -406,16 +406,23 @@
         </aside>
         <div id="viewport" tabindex="0"><div id="page"></div></div>
       </div>
-      <footer>
-        <select id="languageMode" aria-label="زبان مطالعه" title="زبان مطالعه">
-          <option value="source">متن اصلی</option>
-          <option value="fa">فارسی</option>
-          <option value="both">دوزبانه</option>
-        </select>
-        <button id="prev" title="قبلی"><i data-icon="ChevronRight"></i>قبلی</button>
-        <button id="where" aria-controls="seek"></button>
-        <input id="seek" type="range" min="0" max="100000" value="0" aria-label="موقعیت در فصل" />
-        <button id="next">بعدی<i data-icon="ChevronLeft"></i></button>
+      <footer id="readerFooter">
+        <button id="footerToggle" aria-controls="footerControls" aria-expanded="true" aria-label="جمع‌کردن نوار پایین">
+          <i data-icon="ChevronDown"></i>
+        </button>
+        <div id="footerControls">
+          <div class="footer-controls-row">
+            <select id="languageMode" aria-label="زبان مطالعه" title="زبان مطالعه">
+              <option value="source">متن اصلی</option>
+              <option value="fa">فارسی</option>
+              <option value="both">دوزبانه</option>
+            </select>
+            <button id="prev" title="قبلی"><i data-icon="ChevronRight"></i>قبلی</button>
+            <button id="where" aria-controls="seek"></button>
+            <input id="seek" type="range" min="0" max="100000" value="0" aria-label="موقعیت در فصل" />
+            <button id="next">بعدی<i data-icon="ChevronLeft"></i></button>
+          </div>
+        </div>
       </footer>
     </div>
     <div id="selectionBar" hidden role="group" aria-label="کپی، هایلایت و اشتراک‌گذاری متن"></div>
@@ -544,7 +551,11 @@
             <strong id="translationStatus" role="status"></strong
             ><button class="tint" id="readTranslation">مطالعهٔ فارسی</button>
           </div>
-          <div id="translationPreview" dir="rtl" hidden></div>
+          <div id="translationProgress" class="translation-progress" hidden>
+            <div class="translation-progress-heading"><span class="translation-spinner" aria-hidden="true"></span><strong>ترجمه در حال انجام است</strong><span id="translationPercent"></span></div>
+            <progress id="translationBar" max="100" aria-label="پیشرفت ترجمه"></progress>
+            <small id="translationProgressDetail">در حال آماده‌سازی متن…</small>
+          </div>
           <details id="termsPanel">
             <summary>واژه‌نامه و شیوهٔ ترجمهٔ این کتاب</summary>
             <p class="hint">
@@ -560,9 +571,6 @@
             ></textarea>
             <button id="saveTerms" class="tint">ذخیرهٔ واژه‌نامه</button>
           </details>
-          <button id="importTranslation" class="link" title="فایل شماره‌دار فصل با پسوند fa.txt">
-            ورود ترجمهٔ این فصل از فایل ‎.fa.txt</button
-          ><input id="translatedFile" type="file" accept=".txt" hidden />
           <details id="oldTranslation" hidden>
             <summary>پیش‌نویس‌های نسخهٔ قبلی</summary>
             <p class="hint">

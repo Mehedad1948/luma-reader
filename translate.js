@@ -1,4 +1,4 @@
-import { legacyEntries, readPage, translation } from './translation-source.js';
+import { readPage, translation } from './translation-source.js';
 
 function decode(answer, batch) {
   let rows;
@@ -26,7 +26,9 @@ export function setupTranslation({ $, db, current, notify, call, show }) {
     runId = 0,
     stop = false,
     running = false,
-    modified = false;
+    modified = false,
+    runBook = null,
+    runPart = 0;
   const ui = $('translatePane');
   const dialog = $('assistant');
   function changePage() {
@@ -35,36 +37,6 @@ export function setupTranslation({ $, db, current, notify, call, show }) {
     dialog.close();
     show('fa', part);
   }
-  let lastService;
-  $('importTranslation').onclick = () => $('translatedFile').click();
-  $('translatedFile').onchange = async () => {
-    const file = $('translatedFile').files[0];
-    $('translatedFile').value = '';
-    if (!file || running) return;
-    const { active, source } = current();
-    const part = Number($('part').value);
-    const version = revision;
-    try {
-      const entries = await legacyEntries(file, active, source, part);
-      if (version !== revision || !dialog.open || running) return;
-      if (!entries.length) return notify('بند تازه‌ای برای افزودن وجود ندارد.');
-      if (
-        !confirm(
-          fa(entries.length) +
-            ' بند فارسی به «' +
-            source.labels[part] +
-            '» افزوده شود؟ مطمئن شوید فایل مربوط به همین نسخه است. ترجمه‌های موجود حفظ می‌شوند.',
-        )
-      )
-        return;
-      await translation(active.id, 'save', { part, entries, origin: 'ورود از فایل' });
-      modified = true;
-      await load(lastService);
-      $('job').textContent = fa(entries.length) + ' بند از فایل وارد شد.';
-    } catch (error) {
-      notify(error.message);
-    }
-  };
   $('readTranslation').onclick = changePage;
   $('saveTerms').onclick = async () => {
     try {
@@ -82,7 +54,6 @@ export function setupTranslation({ $, db, current, notify, call, show }) {
     $('oldTranslation').open = false;
     $('oldTranslation').hidden = true;
     $('translationStatus').textContent = '';
-    $('translationPreview').textContent = '';
     $('trScope').value = 'part';
     $('trScope').hidden = true;
     $('trEnd').hidden = true;
@@ -102,9 +73,7 @@ export function setupTranslation({ $, db, current, notify, call, show }) {
       .join('\n\n');
     $('answer').value = value;
     $('answer').disabled = false;
-    $('translationPreview').textContent = value.slice(0, 320) + (value.length > 320 ? '…' : '');
     $('copy').hidden = $('export').hidden = !value;
-    $('translationPreview').hidden = !value;
     $('readTranslation').textContent = value ? 'مطالعهٔ فارسی' : 'ترجمهٔ دستی';
     $('readTranslation').disabled = !rows.length || running;
   }
@@ -113,8 +82,11 @@ export function setupTranslation({ $, db, current, notify, call, show }) {
     const { active, source } = current();
     const part = Number($('part').value);
     const pdf = active.format === 'PDF';
-    lastService = service;
-    $('importTranslation').hidden = pdf;
+    if (running) {
+      $('generate').disabled = false;
+      $('generate').textContent = 'توقف';
+      return;
+    }
     $('generate').disabled = true;
     $('readTranslation').disabled = true;
     $('job').textContent = 'در حال خواندن ترجمه‌ها…';
@@ -204,6 +176,8 @@ export function setupTranslation({ $, db, current, notify, call, show }) {
     if (!dialog.open) return;
     const run = ++runId;
     running = true;
+    runBook = active;
+    runPart = Number($('part').value);
     stop = false;
     const controls = [
       'engine',
@@ -214,12 +188,11 @@ export function setupTranslation({ $, db, current, notify, call, show }) {
       'trScope',
       'trEnd',
       'readTranslation',
-      'importTranslation',
     ];
     for (const id of controls) $(id).disabled = true;
     $('generate').textContent = 'توقف';
     const guard = () => {
-      if (stop || run !== runId || !dialog.open || current().active !== active)
+      if (stop || run !== runId)
         throw Error('پردازش متوقف شد. بندهای ذخیره‌شده باقی ماندند.');
     };
     let message = '',
@@ -228,9 +201,26 @@ export function setupTranslation({ $, db, current, notify, call, show }) {
     try {
       const glossary = $('terms').value.trim();
       await translation(active.id, 'setTerms', { body: glossary });
+      $('translationProgress').hidden = false;
+      $('translationBar').removeAttribute('value');
+      $('translationPercent').textContent = '';
+      $('translationProgressDetail').textContent = 'در حال آماده‌سازی متن…';
+      const pages = [];
       for (let part = selected.start; part < selected.end; part++) {
         guard();
-        const rows = await readPage(active, source, part);
+        pages.push(await readPage(active, source, part));
+      }
+      const total = pages.reduce((count, rows) => count + rows.filter((row) => !row.translation).length, 0);
+      const updateProgress = () => {
+        const percent = total ? Math.round((saved / total) * 100) : 100;
+        $('translationBar').value = percent;
+        $('translationPercent').textContent = fa(percent) + '٪';
+        $('translationProgressDetail').textContent = fa(saved) + ' از ' + fa(total) + ' بند ترجمه شد';
+      };
+      updateProgress();
+      for (let part = selected.start; part < selected.end; part++) {
+        guard();
+        const rows = pages[part - selected.start];
         if (!rows.length) empty++;
         const missing = rows.filter((r) => !r.translation);
         while (missing.length) {
@@ -257,9 +247,9 @@ export function setupTranslation({ $, db, current, notify, call, show }) {
             origin: service.id + ' · ' + service.model,
           });
           saved += entries.length;
+          updateProgress();
           modified = true;
           batch.forEach((unit, i) => (unit.translation = entries[i].translation));
-          if (part === Number($('part').value)) preview(rows);
         }
       }
       message =
@@ -268,11 +258,12 @@ export function setupTranslation({ $, db, current, notify, call, show }) {
       message = error.message;
     } finally {
       running = false;
+      $('translationProgress').hidden = true;
       for (const id of controls) $(id).disabled = false;
       if (dialog.open) {
         await load(service);
         $('job').textContent = message;
-      }
+      } else notify(message);
     }
   }
   function cancel() {
@@ -280,7 +271,7 @@ export function setupTranslation({ $, db, current, notify, call, show }) {
     window.luma.stop();
   }
   dialog.addEventListener('close', () => {
-    if (modified && !ui.hidden && $('settings').hidden && !dialog.open) {
+    if (modified && !running && !ui.hidden && $('settings').hidden && !dialog.open) {
       modified = false;
       show('fa', Number($('part').value));
     }
@@ -292,6 +283,12 @@ export function setupTranslation({ $, db, current, notify, call, show }) {
     cancel,
     get busy() {
       return running;
+    },
+    get book() {
+      return runBook;
+    },
+    get part() {
+      return runPart;
     },
   };
 }
