@@ -491,8 +491,7 @@ async function read(book, hit) {
     drawChapters();
     $('library').hidden = true;
     $('reader').hidden = false;
-    if(hit?.language==='fa') book.language='fa';
-    await render(hit ? hit.section - 1 : book.position, hit ? 0 : book.offset, '', !!hit && hit.language!=='fa');
+    await render(hit ? hit.section - 1 : book.position, hit ? 0 : book.offset, '', !!hit);
     if (hit && active === book)
       search.reveal(hit).catch(() => notify('بخش باز شد، اما تعیین محل دقیق متن ممکن نشد.'));
   } catch {
@@ -609,10 +608,7 @@ const search = setupSearch({
   db,
   hasIndex: (id) => research.hasIndex(id),
   current: () => ({ source, active }),
-  render: (index,language) => {
-    if(language==='fa')active.language='fa';
-    return render(index,0,'',language!=='fa');
-  },
+  render: (index) => render(index, 0, '', true),
   textRange,
   fa,
 });
