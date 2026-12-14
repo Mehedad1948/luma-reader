@@ -553,7 +553,7 @@ app.once('browser-window-created', (_, win) => {
       );
       await until("pdfRow().querySelector('small').textContent.startsWith('آماده')");
       await exec(
-        "el('goFind').click();el('researchQuery').value='چرا سطح آب دریا با حرکت ماه تغییر می‌کند؟';el('researchForm').requestSubmit()",
+        "el('goFind').click();el('researchLanguage').value='source';el('researchQuery').value='چرا سطح آب دریا با حرکت ماه تغییر می‌کند؟';el('researchForm').requestSubmit()",
       );
       await until("el('excerpts').firstChild?.querySelector('strong').textContent.includes('Tidal')");
       await exec("el('excerpts').querySelector('button').click()");
