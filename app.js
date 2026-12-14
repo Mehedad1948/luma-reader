@@ -816,7 +816,12 @@ function textRange(start, end) {
   }
 }
 document.onkeydown = (e) => {
-  if (document.querySelector('dialog[open]')) return;
+  if (
+    e.defaultPrevented ||
+    e.target.closest?.('select, option') ||
+    document.querySelector('dialog[open], select:open')
+  )
+    return;
   if (!$('settings').hidden) {
     if (e.key === 'Escape') {
       e.preventDefault();

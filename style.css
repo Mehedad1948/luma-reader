@@ -132,9 +132,6 @@
   row-gap: 7px;
 }
 @media (max-width: 950px) {
-  #languageMode {
-    padding-inline: 6px;
-  }
   footer {
     gap: 4px;
   }
@@ -2358,5 +2355,94 @@ footer :is(#prev, #next):is(:hover, :focus-visible) {
   }
   #rail hr {
     margin-block: 7px;
+  }
+}
+
+select {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding-inline: 13px;
+  text-align: start;
+}
+select:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  select,
+  select::picker(select) {
+    appearance: base-select;
+  }
+  select {
+    justify-content: space-between;
+    gap: 12px;
+  }
+  select:not(:disabled):is(:hover, :open) {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+    background: color-mix(in srgb, var(--tint) 48%, var(--bg));
+  }
+  select::picker-icon {
+    content: '';
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin-inline: auto 3px;
+    margin-block-start: -3px;
+    border: solid var(--muted);
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+    transition: transform 0.15s;
+  }
+  select:open::picker-icon {
+    margin-block-start: 3px;
+    border-color: var(--accent);
+    transform: rotate(225deg);
+  }
+  select::picker(select) {
+    box-sizing: border-box;
+    margin-block: 5px;
+    max-inline-size: calc(100vw - 24px);
+    max-block-size: min(390px, 60dvh);
+    overflow: auto;
+    padding: 5px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+    color: var(--fg);
+    box-shadow: 0 8px 26px #0719153b;
+  }
+  select option {
+    gap: 8px;
+    justify-content: space-between;
+    min-block-size: 34px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    background: transparent;
+    line-height: 1.55;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  select option + option {
+    margin-block-start: 2px;
+  }
+  select option:checked {
+    background: var(--tint);
+    color: var(--accent);
+    font-weight: 650;
+  }
+  select option:not(:disabled):is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--accent) 18%, var(--card));
+  }
+  select option:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+  }
+  select option::checkmark {
+    order: 1;
+    color: var(--accent);
+  }
+  select option:disabled {
+    color: var(--muted);
   }
 }
