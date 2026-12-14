@@ -1,3 +1,4 @@
+import { translation } from './translation-source.js';
 import { setupHighlights } from './highlights.js';
 import { setupReading } from './reading.js';
 import { setupBilingual } from './bilingual.js';
@@ -619,6 +620,22 @@ function updateChapter() {
   target.setAttribute('aria-current', 'location');
   target.scrollIntoView({ block: 'nearest' });
 }
+let chapterStatusRequest = 0;
+async function refreshChapterStatus() {
+  const book = active;
+  if (!book || (pane !== 'chapters' && pane !== 'marks')) return;
+  const request = ++chapterStatusRequest;
+  try {
+    const progress = await translation(book.id, 'progress');
+    if (active !== book || request !== chapterStatusRequest) return;
+    const complete = new Set(progress.filter(({ total, done }) => total > 0 && done === total).map(({ part }) => part));
+    for (const badge of $('chapters').querySelectorAll('.chapter-translation')) {
+      badge.hidden = !complete.has(Number(badge.parentElement.dataset.part));
+    }
+  } catch {
+    // Translation status is optional. The table of contents still works.
+  }
+}
 function drawChapters() {
   const rows = document.createDocumentFragment();
   const term = searchKey($('filterSections').value);
@@ -630,7 +647,9 @@ function drawChapters() {
     row.dataset.part = i;
     const title = node('span', '', label);
     title.dir = 'auto';
-    row.replaceChildren(title);
+    const badge = node('small', 'chapter-translation', 'ترجمهٔ کامل');
+    badge.hidden = true;
+    row.replaceChildren(title, badge);
     if (marked) row.append(createElement(Bookmark));
     rows.append(row);
   });
@@ -640,7 +659,11 @@ function drawChapters() {
     );
   $('chapters').replaceChildren(rows);
   updateChapter();
+  refreshChapterStatus();
 }
+window.addEventListener('focus', refreshChapterStatus);
+$('assistant').addEventListener('close', refreshChapterStatus);
+$('translationEdit').addEventListener('close', refreshChapterStatus);
 function setPane(next, resize = true) {
   const wasOpen = !!pane;
   if (resize && !rendering) storePosition();

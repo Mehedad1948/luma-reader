@@ -316,7 +316,7 @@ app.once('browser-window-created', (_, win) => {
         await exec("el('toc').click()");
         console.log(await exec("el('chapters').innerText.slice(0,200)"));
         await exec(
-          "const chapters=[...el('chapters').querySelectorAll('button')]; (chapters.find(b=>b.textContent==='Introduction')||chapters[1]).click()",
+          "const chapters=[...el('chapters').querySelectorAll('button')]; (chapters.find(b=>b.querySelector('span').textContent==='Introduction')||chapters[1]).click()",
         );
         await until(
           "!!document.querySelector('#page article') && document.querySelector('#page article').childElementCount>0",
@@ -345,6 +345,9 @@ app.once('browser-window-created', (_, win) => {
           );
           await exec("document.querySelector('p .tr-action[aria-expanded]').click()");
           await until("!!document.querySelector('p .tr-original:not([hidden])')");
+          await until("!!el('chapters').querySelector('.selected .chapter-translation:not([hidden])')");
+          assert.equal(await exec("el('chapters').querySelectorAll('.chapter-translation:not([hidden])').length"), 1);
+          await snap('chapter-translation-badge');
           await snap('introduction-fa');
           await exec(
             "el('seek').value=45000;el('seek').dispatchEvent(new Event('input'));el('seek').dispatchEvent(new Event('change'))",
@@ -392,7 +395,7 @@ app.once('browser-window-created', (_, win) => {
         await until("el('stopSearch').hidden && !!el('matches').firstChild");
         assert(
           await exec(
-            "[...el('matches').children].every(row=>row.querySelector('strong').textContent===el('chapters').querySelector('.selected').textContent)",
+            "[...el('matches').children].every(row=>row.querySelector('strong').textContent===el('chapters').querySelector('.selected span').textContent)",
           ),
         );
         console.log('EPUB chapter ms', Date.now() - chapterStart);

@@ -1594,6 +1594,12 @@ footer :is(#prev, #next):is(:hover, :focus-visible) {
   color: var(--muted);
   font-weight: 400;
 }
+#chapters .chapter-translation {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--accent);
+}
 #chapters button.selected {
   box-shadow: inset -3px 0 var(--accent);
 }
