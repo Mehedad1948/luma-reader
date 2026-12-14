@@ -71,6 +71,7 @@ export function setupBilingual({ $, node, current, render, notify, fa }) {
           row.translation ? 'tr-line' : 'tr-line untranslated',
           row.translation || row.source,
         );
+        line.lang = row.translation ? 'fa' : root.lang || 'en';
         line.dir = row.translation ? 'rtl' : 'auto';
         line.dataset.unit = row.unitId;
         translated.append(line, ' ');

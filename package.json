@@ -4,7 +4,7 @@
   "description": "A personal Persian and English EPUB and PDF library",
   "author": "Luma contributors",
   "license": "MIT",
-  "version": "0.9.6",
+  "version": "0.9.8",
   "private": true,
   "main": "dist/main.js",
   "scripts": {

@@ -29,19 +29,10 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
   let summaryReady = false;
   let savedFocus = '';
   let savedLength = 2;
-  const summaryLengths = {
-    1: ['یک بند', '۱ بند کوتاه'],
-    2: ['متعادل', '۲ تا ۳ بند کوتاه'],
-    3: ['مفصل', '۴ تا ۶ بند'],
-  };
-  const lengthInput = $('summaryLength');
-  function updateSummaryLength() {
-    const [label, detail] = summaryLengths[lengthInput.value];
-    lengthInput.setAttribute('aria-valuetext', label + '، ' + detail);
-    lengthInput.style.setProperty('--summary-length-fill', (Number(lengthInput.value) - 1) * 50 + '%');
-    $('summaryLengthValue').textContent = detail;
-  }
-  lengthInput.oninput = updateSummaryLength;
+  const lengthGroup = $('summaryLength');
+  const lengthOptions = new Map(
+    Array.from(lengthGroup.querySelectorAll('input'), (input) => [Number(input.value), input]),
+  );
 
   async function summaries(bookId, part) {
     const prefix = bookId + ':' + (part === undefined ? '' : part + ':summary:');
@@ -111,7 +102,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
       task !== 'summary' || !summaryReady || editing || running ||
       (!!$('answer').value && $('providerRow').hidden);
     $('summaryFocus').readOnly = !!partial;
-    lengthInput.disabled = !!partial;
+    lengthGroup.disabled = !!partial;
     $('summaryLengthHint').hidden = !partial;
     $('summaryFocusHint').textContent = partial
       ? 'برای ادامه، همان تمرکزِ پیش‌نویس استفاده می‌شود.'
@@ -328,8 +319,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     retrySummaryLoad = undefined;
     savedFocus = $('summaryFocus').value = '';
     savedLength = 2;
-    lengthInput.value = savedLength;
-    updateSummaryLength();
+    lengthOptions.get(savedLength).checked = true;
     if (!translator.busy) translator.reset();
     assistant.classList.toggle('summary', summary);
     editing = false;
@@ -436,11 +426,10 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     partial = draft?.partial;
     summaryReady = true;
     savedFocus = draft?.focus || '';
-    savedLength = Object.hasOwn(summaryLengths, draft?.length) ? Number(draft.length) : 2;
+    savedLength = lengthOptions.has(draft?.length) ? draft.length : 2;
     if (draft) {
       $('summaryFocus').value = savedFocus;
-      lengthInput.value = savedLength;
-      updateSummaryLength();
+      lengthOptions.get(savedLength).checked = true;
     }
     savedText = $('answer').value = draft?.text || '';
     $('generate').textContent = !services.find((s) => s.id === engine).connected
@@ -539,7 +528,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     const previous = savedText;
     const keepPrevious = summary && previous && !partial;
     const focus = $('summaryFocus').value.trim();
-    const length = Number(lengthInput.value);
+    const length = Number(lengthGroup.querySelector('input:checked').value);
     const controls = ['engine', 'part', 'configure', 'answer'];
     running = true;
     interrupted = false;

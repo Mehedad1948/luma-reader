@@ -80,6 +80,7 @@ async function epub(bytes) {
       ' ',
     ),
   );
+  const language = clean(pkg.querySelector('metadata > language'));
   async function section(index, withImages = true) {
     const path = paths[index];
     const raw = await read(path);
@@ -135,6 +136,7 @@ async function epub(bytes) {
     for (const child of body.childNodes) copy(root, child);
     await Promise.all(pending);
     root.dir = 'auto';
+    if (language) root.lang = language;
     return root;
   }
   return {

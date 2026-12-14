@@ -209,12 +209,13 @@ app.once('browser-window-created', (_, win) => {
       await until("!document.querySelector('.tr-line')&&!!document.querySelector('article h1')");
       await exec("el('summary').click()");
       await until("!el('summaryComposer').hidden && !el('generate').disabled");
+      await snap('summary-composer');
       failSummary = true;
       assert(await exec(`
+        if (getComputedStyle(el('summaryFocus')).textAlign !== 'right') throw Error('Summary placeholder is not right aligned');
         el('summaryFocus').value='نقش رودخانه';
-        el('summaryLength').value=1;
-        el('summaryLength').dispatchEvent(new Event('input'));
-        if (!el('summaryLengthValue').textContent.includes('۱ بند')) throw Error('Summary length display did not update');
+        el('summaryLength').querySelector('input[value="1"]').closest('label').click();
+        if (el('summaryLength').querySelector('input:checked').value !== '1') throw Error('Summary length card was not selected');
         el('generate').click();
         el('summaryState').dataset.state === 'busy'
       `));
@@ -247,7 +248,7 @@ app.once('browser-window-created', (_, win) => {
       await exec("el('summariesPane').querySelector('button').click()");
       await until("el('summaryContent').textContent.includes('یادداشت من') && el('answer').hidden");
       await until("el('answer').value.includes('آزمایشی') && !el('answer').disabled");
-      assert(await exec("el('summaryLength').value==='1'"));
+      assert(await exec("el('summaryLength').querySelector('input:checked').value==='1'"));
       assert.equal(calls, 3);
       await exec("el('assistant').close();el('summary').click()");
       await until("el('answer').value.includes('3') && !el('answer').disabled");
@@ -603,6 +604,17 @@ app.once('browser-window-created', (_, win) => {
       console.log(
         'Research, persistence, multi-book retrieval, grounded Q&A, MCP stdio, grants and revocation passed.',
       );
+      await exec("el('languageMode').value='fa';el('languageMode').dispatchEvent(new Event('change'))");
+      await until("!!document.querySelector('#page article .tr-line.untranslated')");
+      const sourceStyle = () => exec(`
+        (() => {
+          const article = document.querySelector('#page article');
+          const line = article.querySelector('p .tr-line.untranslated');
+          const style = getComputedStyle(line);
+          return [line.lang, style.direction, style.color === getComputedStyle(article).color];
+        })()
+      `);
+      assert.deepEqual(await sourceStyle(), ['en', 'ltr', true]);
       await exec("el('ai').click()");
       await until("el('assistant').open && !el('generate').disabled");
       await exec("el('generate').click()");
@@ -622,6 +634,7 @@ app.once('browser-window-created', (_, win) => {
       await until("!!document.querySelector('#page article .tr-line')");
       await exec("el('where').click();el('seek').value=0;el('seek').dispatchEvent(new Event('change'))");
       await until("document.querySelector('h1 .tr-line')?.textContent==='ترجمهٔ ایجنت'");
+      assert.deepEqual(await sourceStyle(), ['fa', 'rtl', true]);
       await exec("el('ai').click()");
       await until(
         "el('assistant').open && !el('generate').disabled && el('generate').textContent.includes('ادامه')",

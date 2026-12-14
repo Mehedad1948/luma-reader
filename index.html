@@ -611,19 +611,30 @@
           <article id="summaryContent" aria-label="متن خلاصه"></article>
         </div>
         <div id="summaryComposer" hidden>
-          <div class="summary-length">
-            <label for="summaryLength">حجم خلاصه</label>
-            <output id="summaryLengthValue" for="summaryLength" aria-live="off">۲ تا ۳ بند کوتاه</output>
-            <input id="summaryLength" type="range" min="1" max="3" step="1" value="2" dir="rtl"
-              aria-describedby="summaryLengthHint" aria-valuetext="متعادل، ۲ تا ۳ بند کوتاه" />
-            <div class="summary-length-labels" aria-hidden="true">
-              <span>یک بند</span><span>متعادل</span><span>مفصل</span>
+          <fieldset id="summaryLength" aria-describedby="summaryLengthHint">
+            <legend>حجم خلاصه</legend>
+            <div class="summary-length-options">
+              <label class="summary-length-option">
+                <input type="radio" name="summaryLength" value="1" />
+                <span class="summary-length-preview" aria-hidden="true"><i></i><i></i></span>
+                <strong>کوتاه</strong><small>یک بند</small>
+              </label>
+              <label class="summary-length-option">
+                <input type="radio" name="summaryLength" value="2" checked />
+                <span class="summary-length-preview" aria-hidden="true"><i></i><i></i><i></i></span>
+                <strong>متعادل</strong><small>۲ تا ۳ بند</small>
+              </label>
+              <label class="summary-length-option">
+                <input type="radio" name="summaryLength" value="3" />
+                <span class="summary-length-preview" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                <strong>مفصل</strong><small>۴ تا ۶ بند</small>
+              </label>
             </div>
             <small id="summaryLengthHint" class="hint" hidden>ادامهٔ خلاصه با حجم انتخاب‌شدهٔ همین پیش‌نویس انجام می‌شود.</small>
-          </div>
+          </fieldset>
           <label for="summaryFocus">تمرکز خلاصه <small>اختیاری</small></label>
           <textarea id="summaryFocus" dir="auto" rows="2" maxlength="500"
-            aria-describedby="summaryFocusHint" placeholder="مثلاً نقش آیین‌های تشرف یا دیدگاه‌های مختلف دربارهٔ هرم"></textarea>
+            aria-describedby="summaryFocusHint" placeholder="مثلاً نکات اصلی، دیدگاه نویسنده یا پرسشی که برایتان مهم است"></textarea>
           <small id="summaryFocusHint" class="hint"></small>
         </div>
         <textarea
