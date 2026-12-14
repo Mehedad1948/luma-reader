@@ -154,6 +154,8 @@ app.once('browser-window-created', (_, win) => {
       await exec("el('terms').value='sun = خورشید';el('generate').click()");
       await until("el('answer').value.includes('آزمایشی') && !el('answer').disabled");
       await until("!el('readTranslation').disabled");
+      assert(await exec("!el('trCount') && el('assistant').contains(el('translationStatus'))"));
+      assert(await exec("el('translationStatus').innerText.includes('۴ از ۴')"));
       await snap('translate');
       await exec("el('readTranslation').click()");
       await until("!!document.querySelector('.tr-line') && el('languageMode').value==='fa'");
@@ -161,6 +163,9 @@ app.once('browser-window-created', (_, win) => {
       await exec("document.querySelector('p .tr-action').click()");
       await until("!!document.querySelector('p .tr-original:not([hidden])')");
       await snap('translated');
+      await exec("document.querySelector('.tools .theme').click()");
+      await snap('reader-dim');
+      await exec("document.querySelector('.tools .theme').click()");
       await exec("selectPiece('#page p .tr-line',8)");
       await until("!el('selectionBar').hidden");
       await exec("ink('sky')");

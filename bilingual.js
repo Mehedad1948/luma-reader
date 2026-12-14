@@ -19,7 +19,6 @@ export function setupBilingual({ $, node, current, render, notify, fa }) {
     );
   }
   mode.onchange = () => switchTo(mode.value);
-  $('trCount').onclick = () => $('ai').click();
   $('translationEdit').querySelector('.close').onclick = () => $('translationEdit').close();
   function edit(unit, book, part) {
     editing = { unit, book, part };
@@ -136,10 +135,6 @@ export function setupBilingual({ $, node, current, render, notify, fa }) {
   function show({ language, rows }) {
     signature = stamp(rows);
     mode.value = language;
-    const count = rows.filter((r) => r.translation).length;
-    $('trCount').hidden = !rows.length;
-    $('trCount').textContent = fa(count) + ' از ' + fa(rows.length) + ' ترجمه';
-    $('trCount').title = 'ترجمهٔ بخش فعلی';
   }
   async function refresh() {
     const { active, source } = current();
