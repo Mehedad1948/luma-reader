@@ -1,4 +1,4 @@
-import { Copy, Trash2, Check, createElement } from 'lucide';
+import { Copy, Trash2, Check, Share2, createElement } from 'lucide';
 
 const colors = { notes: 'زرد', mint: 'سبز', sky: 'آبی', rose: 'صورتی', lilac: 'بنفش' };
 const colorOf = (note) => (Object.hasOwn(colors, note?.color) ? note.color : 'notes');
@@ -68,7 +68,7 @@ function indexPage(page) {
   return { selected, resolve };
 }
 
-export function setupHighlights({ $, current, node, button, panel, notify, update, openPart }) {
+export function setupHighlights({ $, current, node, button, panel, notify, share, update, openPart }) {
   const page = $('page'),
     view = $('viewport'),
     bar = $('selectionBar');
@@ -202,7 +202,19 @@ export function setupHighlights({ $, current, node, button, panel, notify, updat
     swatch.replaceChildren(createElement(Check));
     bar.append(swatch);
   }
-  bar.append(erase);
+  const shareButton = button(
+    'اشتراک‌گذاری به‌صورت تصویر',
+    () => {
+      const quote = focusNote || draft;
+      if (!quote) return;
+      share(quote.text, current().active?.title || '');
+      hide();
+      getSelection().removeAllRanges();
+    },
+    Share2,
+    'shareText',
+  );
+  bar.append(shareButton, erase);
   bar.onmousedown = (e) => e.preventDefault();
   bar.onpointerenter = () => {
     clearTimeout(hideTimer);

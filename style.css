@@ -1182,6 +1182,40 @@ footer {
   height: 17px;
 }
 
+#quoteImageDialog {
+  width: min(660px, calc(100vw - 32px));
+  max-height: 90dvh;
+}
+#quoteImageDialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.quote-preview {
+  min-height: 0;
+  overflow: auto;
+  padding: 18px;
+  background: var(--bg);
+}
+#quotePreview {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px #132a241b;
+}
+.quote-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 62px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+}
+#quoteImageStatus {
+  color: var(--muted);
+  font-size: 13px;
+}
 #imageViewer {
   position: fixed;
   inset: 0;
@@ -1454,6 +1488,10 @@ footer :is(#prev, #next):is(:hover, :focus-visible) {
 #selectionBar .copyText {
   color: var(--accent);
   margin-left: 6px;
+}
+#selectionBar .shareText {
+  color: var(--accent);
+  margin-inline-start: 4px;
 }
 #selectionBar .eraseNote {
   color: var(--danger);

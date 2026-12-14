@@ -1,3 +1,4 @@
+import { setupQuoteImage } from './quote-image.js';
 import { setupImages } from './image-viewer.js';
 import { translation } from './translation-source.js';
 import { setupHighlights } from './highlights.js';
@@ -458,6 +459,7 @@ const highlights = setupHighlights({
   button,
   panel,
   notify,
+  share: setupQuoteImage({ $ }),
   current: () => ({ source, active }),
   update: (book) => save(book).then(() => research.sync(book.id, 'highlights')),
   openPart: (part, translated) => (translated ? bilingual.switchTo('fa', part) : render(part, 0, '', true)),
@@ -489,7 +491,8 @@ async function read(book, hit) {
     drawChapters();
     $('library').hidden = true;
     $('reader').hidden = false;
-    await render(hit ? hit.section - 1 : book.position, hit ? 0 : book.offset, '', !!hit);
+    if(hit?.language==='fa') book.language='fa';
+    await render(hit ? hit.section - 1 : book.position, hit ? 0 : book.offset, '', !!hit && hit.language!=='fa');
     if (hit && active === book)
       search.reveal(hit).catch(() => notify('بخش باز شد، اما تعیین محل دقیق متن ممکن نشد.'));
   } catch {
@@ -606,7 +609,10 @@ const search = setupSearch({
   db,
   hasIndex: (id) => research.hasIndex(id),
   current: () => ({ source, active }),
-  render: (index) => render(index, 0, '', true),
+  render: (index,language) => {
+    if(language==='fa')active.language='fa';
+    return render(index,0,'',language!=='fa');
+  },
   textRange,
   fa,
 });
