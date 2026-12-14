@@ -1,4 +1,11 @@
 import { initTranslations } from './translation-store.js';
+import {
+  initTranslationSearch,
+  mergeLanguages,
+  searchLanguage,
+  translatedResults,
+  translationCitation,
+} from './translation-search.js';
 import { DatabaseSync } from 'node:sqlite';
 import { normalize, similarity } from './passages.js';
 
@@ -28,7 +35,10 @@ export function openIndex(path, readOnly = false) {
     );
     CREATE INDEX IF NOT EXISTS extraLookup ON extras(book,kind,part);
   `);
-  if (!readOnly) initTranslations(db);
+  if (!readOnly) {
+    initTranslations(db);
+    initTranslationSearch(db);
+  }
   return db;
 }
 
@@ -90,10 +100,19 @@ function lexicalBoost(text, needle, terms) {
   if (count < Math.min(2, terms.length)) return 0;
   return 0.06 * (count / terms.length) ** 2;
 }
-export function search(db, { bookId, section, query, limit = 8 }, vector, shared = true) {
+export function search(db, scope, vector, shared = true) {
+  const { bookId, section, query, limit = 8 } = scope;
+  const language = searchLanguage(scope.language, query);
   const needle = normalize(query);
   if (!needle) throw Error('Enter searchable text.');
   const terms = [...new Set(words(needle).filter((t) => t.length > 1 && !stopWords.has(t)))].slice(0, 20);
+  const translated =
+    language === 'source'
+      ? []
+      : translatedResults(db, { ...scope, limit }, vector, shared, (text) =>
+          lexicalBoost(text, needle, terms),
+        );
+  if (language === 'fa') return mergeLanguages([], translated, limit, true);
   const conditions = ['1'];
   const args = [];
   if (shared) conditions.push('b.shared=1');
@@ -103,7 +122,7 @@ export function search(db, { bookId, section, query, limit = 8 }, vector, shared
   }
   if (section) {
     const row = db.prepare('SELECT first FROM sections WHERE book=? AND part=?').get(bookId, section - 1);
-    if (!row) return [];
+    if (!row) return mergeLanguages([], translated, limit, true);
     conditions.push('s.first=?');
     args.push(row.first);
   }
@@ -120,12 +139,12 @@ export function search(db, { bookId, section, query, limit = 8 }, vector, shared
       score = similarity(vector, floats(r.vector)) + lexicalBoost(r.folded, needle, terms);
     }
     if (hits.length === limit && score <= hits.at(-1).score) continue;
-    hits.push({ score, ...citation(r), text: r.body });
+    hits.push({ score, ...citation(r), text: r.body, language: 'source' });
     if (!vector && hits.length === limit) break;
     hits.sort((a, b) => b.score - a.score);
     if (hits.length > limit) hits.pop();
   }
-  return hits.map(({ score, ...hit }) => hit);
+  return mergeLanguages(hits, translated, limit, /[\u0600-\u06ff]/.test(query));
 }
 
 // All tool queries use one consistent snapshot, including the grant check.
@@ -165,6 +184,11 @@ export function retrieve(db, name, args, vector) {
       }
       case 'get_passage':
       case 'get_citation': {
+        if (seq === 'fa') {
+          return translationCitation(db, args.passageId, args.context).map(({ text, ...hit }) =>
+            name === 'get_passage' ? { ...hit, text } : hit,
+          );
+        }
         const n = Number(seq) - 1,
           context = args.context || 0;
         const rows = db

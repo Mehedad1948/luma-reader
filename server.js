@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { translationTool, canTranslate } from './translation-store.js';
 import { atomic } from './catalog.js';
+import { pendingTranslation, putTranslationVectors, searchLanguage } from './translation-search.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
@@ -35,10 +36,10 @@ async function load() {
   });
   return { session, tokenizer, Tensor: ort.Tensor };
 }
-function embed(query) {
+function embed(text) {
   const task = tail.then(async () => {
     engine ??= await load();
-    return encode(engine, 'query: ' + query, engine.Tensor);
+    return encode(engine, text, engine.Tensor);
   });
   tail = task.catch(() => {});
   return task;
@@ -50,15 +51,42 @@ const section = z
   .min(1)
   .max(10000000)
   .describe('1-based section or PDF page within the chapter');
-const passageId = z.string().regex(/^[a-f0-9]{64}:[1-9]\d{0,7}:[1-9]\d{0,7}$/);
+const passageId = z
+  .string()
+  .regex(/^[a-f0-9]{64}:[1-9]\d{0,7}:(?:[1-9]\d{0,7}|fa:[a-f0-9]{32}:[1-9]\d{0,11}:[1-9]\d?)$/);
 const page = {
   offset: z.number().int().min(0).optional(),
   limit: z.number().int().min(1).max(100).optional(),
 };
 const query = {
   query: z.string().trim().min(1).max(512),
+  language: z
+    .enum(['auto', 'fa', 'source', 'both'])
+    .optional()
+    .describe('Result language. Auto includes Persian translations for Persian queries.'),
   limit: z.number().int().min(1).max(20).optional(),
 };
+// Limit each first-time MCP request to a short period of indexing. The UI can
+// prepare the full translation index, and exact matches remain usable immediately.
+async function warmSharedTranslations(scope) {
+  const end = Date.now() + 10000;
+  let writer;
+  try {
+    let item;
+    while (Date.now() < end && (item = pendingTranslation(db, scope, true))) {
+      const vectors = [];
+      for (const chunk of item.chunks) vectors.push(await embed('passage: ' + chunk.text));
+      if (!writer) {
+        writer = new DatabaseSync(process.argv[2], { allowExtension: false });
+        writer.exec('PRAGMA trusted_schema=OFF;PRAGMA busy_timeout=4000;PRAGMA foreign_keys=ON;');
+      }
+      atomic(writer, () => putTranslationVectors(writer, { ...item, vectors }, true), true);
+    }
+    return !!pendingTranslation(db, scope, true);
+  } finally {
+    writer?.close();
+  }
+}
 function tool(name, description, inputSchema, semantic = false) {
   server.registerTool(
     name,
@@ -75,11 +103,16 @@ function tool(name, description, inputSchema, semantic = false) {
     async (args) => {
       try {
         permitted(db, args.bookId);
-        const vector = semantic ? await embed(args.query) : null;
+        const vector = semantic ? await embed('query: ' + args.query) : null;
+        const indexIncomplete =
+          !!vector &&
+          searchLanguage(args.language, args.query) !== 'source' &&
+          (await warmSharedTranslations(args));
         const results = retrieve(db, name, args, vector);
+        const payload = indexIncomplete ? { results, translationIndexIncomplete: true } : { results };
         return {
-          content: [{ type: 'text', text: JSON.stringify(results) }],
-          structuredContent: { results },
+          content: [{ type: 'text', text: JSON.stringify(indexIncomplete ? payload : results) }],
+          structuredContent: payload,
         };
       } catch (e) {
         const message =
@@ -112,10 +145,14 @@ tool('search_exact', 'Find a literal phrase within passages, folding case, Persi
   bookId: bookId.optional(),
   ...query,
 });
-tool('get_passage', 'Read the original passage with optional neighboring passages in the same section.', {
-  passageId,
-  context: z.number().int().min(0).max(3).optional(),
-});
+tool(
+  'get_passage',
+  'Read a source or Persian translation passage by its result ID, with optional neighboring passages.',
+  {
+    passageId,
+    context: z.number().int().min(0).max(3).optional(),
+  },
+);
 tool('get_citation', 'Return bibliographic and location metadata for a passage.', { passageId });
 for (const kind of ['highlights', 'summaries'])
   tool(

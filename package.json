@@ -4,11 +4,11 @@
   "description": "A personal Persian and English EPUB and PDF library",
   "author": "Luma contributors",
   "license": "MIT",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "private": true,
   "main": "dist/main.js",
   "scripts": {
-    "test": "npm run build && node --test clients.test.cjs && electron smoke.cjs",
+    "test": "npm run build && node --test clients.test.cjs translation-search.test.cjs && electron smoke.cjs",
     "build": "tsc && node build.mjs",
     "start": "npm run build && electron .",
     "package": "npm run build && electron-forge package",

@@ -2,6 +2,7 @@ import { purgeTranslations, translationRequest } from './translation-store.js';
 import { parentPort, workerData } from 'node:worker_threads';
 import { openIndex, atomic, floats, search } from './catalog.js';
 import { normalize } from './passages.js';
+import { pendingTranslation, putTranslationVectors, translatedResults } from './translation-search.js';
 const db = openIndex(workerData);
 function check(ok) {
   if (!ok) throw Error('Invalid index request');
@@ -26,13 +27,31 @@ function perform({ action, id, ...a }) {
     db.prepare('UPDATE settings SET ' + a.key + '=?').run(+a.value);
     return status();
   }
+  if (action === 'pendingTranslation' || action === 'searchTranslations') {
+    check(
+      (!id || /^[0-9a-f]{64}$/.test(id)) &&
+        ((a.start === undefined && a.end === undefined) || (int(a.start) && int(a.end) && a.end > a.start)),
+    );
+    const scope = { bookId: id, start: a.start, end: a.end, indexedOnly: !a.reader };
+    if (action === 'pendingTranslation') return pendingTranslation(db, scope);
+    check(
+      str(a.query, 512) && (!a.vector || (a.vector instanceof Float32Array && a.vector.length === 384)),
+    );
+    return translatedResults(db, { ...scope, query: a.query, limit: 20 }, a.vector);
+  }
+  if (action === 'putTranslationVectors') return putTranslationVectors(db, { ...a, bookId: id });
   if (action === 'search') {
     check(
       str(a.query, 512) &&
         (!id || /^[0-9a-f]{64}$/.test(id)) &&
         (!a.vector || (a.vector instanceof Float32Array && a.vector.length === 384)),
     );
-    return search(db, { bookId: id, query: a.query, limit: 12 }, a.vector, false);
+    return search(
+      db,
+      { bookId: id, query: a.query, language: a.language, indexedOnly: true, limit: 12 },
+      a.vector,
+      false,
+    );
   }
   check(/^[0-9a-f]{64}$/.test(id));
   if (action === 'translation') return translationRequest(db, id, a);
@@ -126,7 +145,9 @@ function perform({ action, id, ...a }) {
 parentPort.on('message', ({ ticket, request }) => {
   try {
     const read =
-      ['status', 'vectors', 'search'].includes(request.action) ||
+      ['status', 'vectors', 'search', 'pendingTranslation', 'searchTranslations'].includes(
+        request.action,
+      ) ||
       (request.action === 'translation' && ['progress', 'available', 'read', 'terms'].includes(request.op));
     parentPort.postMessage({
       ticket,

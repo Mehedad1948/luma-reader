@@ -1,4 +1,5 @@
 import { preparePage, translation } from './translation-source.js';
+import { prepareTranslationVectors, searchLanguage } from './search-translation-client.js';
 import { setupPreferences } from './preferences.js';
 import { openDocument } from './books.js';
 import { normalize, passages } from './passages.js';
@@ -509,7 +510,11 @@ export function setupResearch({ $, db, books, read, assistant, node, notify, fa,
     hits = [];
     if (asking) window.luma.stop();
   }
-  $('researchQuery').oninput = $('researchMode').onchange = $('searchSource').onchange = clearHits;
+  $('researchQuery').oninput =
+    $('researchMode').onchange =
+    $('researchLanguage').onchange =
+    $('searchSource').onchange =
+      clearHits;
   function selection() {
     return [...$('excerpts').querySelectorAll('input:checked')].map((el) => Number(el.value));
   }
@@ -551,6 +556,7 @@ export function setupResearch({ $, db, books, read, assistant, node, notify, fa,
         title: hit.title.slice(0, 320),
         chapter: hit.chapter.slice(0, 160),
         page: hit.page,
+        language: hit.language,
         text: hit.text,
       };
     });
@@ -620,7 +626,8 @@ export function setupResearch({ $, db, books, read, assistant, node, notify, fa,
         hit.chapter +
           (hit.page && hit.chapter !== 'صفحهٔ ' + fa(hit.page) ? ' · صفحهٔ ' + fa(hit.page) : '') +
           ' · قطعهٔ ' +
-          fa(hit.passage),
+          fa(hit.passage) +
+          (hit.language === 'fa' ? ' · ترجمهٔ فارسی' : ' · متن اصلی'),
       );
     label.dir = 'auto';
     line.append(
@@ -643,7 +650,19 @@ export function setupResearch({ $, db, books, read, assistant, node, notify, fa,
       const id = $('searchSource').value;
       const vector =
         $('researchMode').value === 'hybrid' ? (await embed(['query: ' + question]))[0] : undefined;
-      const results = await index({ action: 'search', query: question, id, vector });
+      const language = searchLanguage($('researchLanguage').value, question);
+      if (vector && language !== 'source') {
+        await prepareTranslationVectors(
+          { id },
+          embed,
+          () => revision !== version,
+          (done) => {
+            $('researchStatus').textContent = 'در حال آماده‌سازی بندهای فارسی · ' + fa(done);
+          },
+        );
+      }
+      if (revision !== version) return;
+      const results = await index({ action: 'search', query: question, id, vector, language });
       if (revision !== version) return;
       hits = results;
       const partial = state.items.some((i) => (!id || id === i.id) && i.done < book(i.id)?.count);

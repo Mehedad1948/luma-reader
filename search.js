@@ -1,4 +1,5 @@
 import { normalize, passages, similarity } from './passages.js';
+import { prepareTranslationVectors, searchIndex } from './search-translation-client.js';
 export function setupSearch({ $, db, hasIndex, current, render, textRange, fa }) {
   const input = $('bookQuery'),
     results = $('matches'),
@@ -10,7 +11,8 @@ export function setupSearch({ $, db, hasIndex, current, render, textRange, fa })
     worker,
     pending,
     pageCount = 0,
-    selected = null;
+    selected = null,
+    navigating = false;
   const texts = new Map();
   function stop() {
     revision++;
@@ -32,6 +34,7 @@ export function setupSearch({ $, db, hasIndex, current, render, textRange, fa })
     selected = null;
     input.value = '';
     $('scope').value = 'part';
+    $('searchLanguage').value = 'auto';
     mode(false);
   }
   function embed(batch) {
@@ -57,6 +60,22 @@ export function setupSearch({ $, db, hasIndex, current, render, textRange, fa })
     CSS.highlights.delete('found');
     const { active } = current();
     if (!selected || active?.position !== selected.part) return;
+    if (selected.unitId) {
+      const line = $('page').querySelector(
+        '.tr-line[data-unit="' + CSS.escape(selected.unitId) + '"]:not(.untranslated)',
+      );
+      if (!line) return;
+      const range = new Range();
+      range.selectNodeContents(line);
+      const offset = line.textContent.indexOf(selected.text, selected.offset);
+      if (offset >= 0 && line.firstChild?.nodeType === Node.TEXT_NODE) {
+        range.setStart(line.firstChild, offset);
+        range.setEnd(line.firstChild, offset + selected.text.length);
+      }
+      CSS.highlights.set('found', new Highlight(range));
+      line.scrollIntoView({ block: 'center' });
+      return;
+    }
     const displayed = $('page').textContent;
     const offsets = [];
     // PDF.js can insert different word breaks in its selectable text layer.
@@ -84,10 +103,15 @@ export function setupSearch({ $, db, hasIndex, current, render, textRange, fa })
     for (const hit of hits.slice(0, pageCount)) {
       const row = document.createElement('button');
       row.className = 'result';
-      row.classList.toggle('selected', selected?.part === hit.part && selected?.offset === hit.offset);
+      row.classList.toggle(
+        'selected',
+        selected?.part === hit.part && selected?.offset === hit.offset && selected?.unitId === hit.unitId,
+      );
       const label = document.createElement('strong');
       label.dir = 'auto';
       label.textContent = source.labels[hit.part];
+      const language = document.createElement('small');
+      language.textContent = hit.unitId ? 'ترجمهٔ فارسی' : 'متن اصلی';
       const excerpt = document.createElement('span');
       excerpt.dir = 'auto';
       const text = texts.get(hit.part);
@@ -95,20 +119,43 @@ export function setupSearch({ $, db, hasIndex, current, render, textRange, fa })
         excerpt.textContent = hit.text.slice(0, 200) + (hit.text.length > 200 ? '…' : '');
       } else {
         const mark = document.createElement('mark');
-        mark.textContent = hit.text;
-        const end = hit.offset + hit.text.length;
+        let context = text;
+        let start = hit.offset;
+        let end = hit.offset + hit.text.length;
+        if (hit.unitId) {
+          context = hit.text;
+          const positions = [];
+          const needle = normalize(input.value);
+          const match = normalize(context, positions).indexOf(needle);
+          if (match < 0 || !needle) continue;
+          start = positions[match];
+          end = positions[match + needle.length - 1] + 1;
+        }
+        mark.textContent = context.slice(start, end);
         excerpt.append(
-          (hit.offset > 40 ? '…' : '') + text.slice(Math.max(0, hit.offset - 40), hit.offset),
+          (start > 40 ? '…' : '') + context.slice(Math.max(0, start - 40), start),
           mark,
-          text.slice(end, end + 88) + (end + 88 < text.length ? '…' : ''),
+          context.slice(end, end + 88) + (end + 88 < context.length ? '…' : ''),
         );
       }
-      row.append(label, excerpt);
+      row.append(label, excerpt, language);
       row.onclick = async () => {
-        selected = { ...hit, start: normalize(text.slice(0, hit.offset)).replaceAll(' ', '').length };
-        results.querySelector('.selected')?.classList.remove('selected');
-        row.classList.add('selected');
-        await render(hit.part);
+        const selection = {
+          ...hit,
+          start: hit.unitId ? 0 : normalize(text.slice(0, hit.offset)).replaceAll(' ', '').length,
+        };
+        navigating = true;
+        const before = revision;
+        try {
+          await render(hit.part, hit.unitId ? 'fa' : 'source');
+          if (before !== revision) return;
+          selected = selection;
+          results.querySelector('.selected')?.classList.remove('selected');
+          row.classList.add('selected');
+          locate();
+        } finally {
+          navigating = false;
+        }
       };
       list.append(row);
     }
@@ -137,6 +184,11 @@ export function setupSearch({ $, db, hasIndex, current, render, textRange, fa })
     status.textContent = semantic ? 'آماده‌سازی مدل روی این دستگاه…' : 'در حال جست‌وجو…';
     $('stopSearch').hidden = false;
     const hits = [];
+    let language = $('searchLanguage').value;
+    if (language === 'auto') {
+      const mode = $('languageMode').value;
+      language = mode === 'both' ? 'both' : mode === 'fa' ? 'fa' : 'source';
+    }
     let missing = 0,
       hasText = false,
       saved = true;
@@ -154,79 +206,136 @@ export function setupSearch({ $, db, hasIndex, current, render, textRange, fa })
       progress.max = order.length;
       progress.value = 0;
       let lastPaint = 0;
-      for (const [index, part] of order.entries()) {
+      if (language !== 'source') {
+        const request = { id: active.id, start: range.start, end: range.end, reader: true };
+        if (semantic) {
+          status.textContent = 'در حال آماده‌سازی بندهای فارسی…';
+          await prepareTranslationVectors(
+            request,
+            embed,
+            () => run !== revision,
+            (done) => {
+              status.textContent = 'در حال آماده‌سازی بندهای فارسی · ' + fa(done);
+            },
+          );
+        }
         if (run !== revision) return;
-        let text = texts.get(part);
-        if (text === undefined) {
-          try {
-            text = await source.text(part);
-          } catch {
-            missing++;
-            continue;
-          }
-          if (run !== revision) return;
-          texts.set(part, text);
+        const translated = await searchIndex({
+          action: 'searchTranslations',
+          ...request,
+          query: input.value.trim(),
+          vector,
+        });
+        if (run !== revision) return;
+        hits.push(...translated.map((hit) => ({ ...hit, part: hit.section - 1 })));
+        if (!hits.length && language === 'fa') {
+          const statusText = document.createTextNode('در ترجمهٔ این محدوده نتیجه‌ای پیدا نشد. ');
+          const fallback = document.createElement('button');
+          fallback.type = 'button';
+          fallback.textContent = 'جست‌وجو در متن اصلی';
+          fallback.onclick = () => {
+            $('searchLanguage').value = 'source';
+            search();
+          };
+          status.replaceChildren(statusText, fallback);
+          return;
         }
-        if (text.trim()) hasText = true;
-        if (!semantic) {
-          const key = normalize(text);
-          if (key.includes(query)) {
-            const positions = [];
-            normalize(text, positions);
-            for (
-              let pos = key.indexOf(query);
-              pos >= 0 && hits.length < 1000;
-              pos = key.indexOf(query, pos + query.length)
-            ) {
-              const offset = positions[pos];
-              hits.push({ part, offset, text: text.slice(offset, positions[pos + query.length - 1] + 1) });
-            }
-          }
-        } else if (text.trim()) {
-          const chunks = passages(text);
-          const cacheKey = active.id + ':e5-v1:' + part;
-          const indexed = hasIndex(active.id)
-            ? (await window.luma.index({ action: 'vectors', id: active.id, part })).value || []
-            : [];
-          const cached =
-            indexed.length === chunks.length
-              ? []
-              : (await db.get('vectors', cacheKey).catch(() => null)) || [];
-          const vectors = indexed.length >= cached.length ? indexed : cached;
-          if (run !== revision) return;
-          let cursor = 0;
-          while (cursor < chunks.length) {
-            if (cursor >= vectors.length) {
-              const batch = chunks.slice(cursor, cursor + 4).map((chunk) => 'passage: ' + chunk.text);
-              const encoded = await embed(batch);
-              if (run !== revision) return;
-              vectors.push(...encoded);
-              if (vectors.length % 16 === 0 || vectors.length === chunks.length)
-                await db.put('vectors', vectors, cacheKey).catch(() => {
-                  saved = false;
-                });
-              if (run !== revision) return;
-            }
-            while (cursor < vectors.length && cursor < chunks.length) {
-              const chunk = chunks[cursor];
-              const score = similarity(vector, vectors[cursor]);
-              hits.push({ ...chunk, part, score });
-              cursor++;
-            }
-            hits.sort((a, b) => b.score - a.score);
-            hits.length = Math.min(20, hits.length);
-            progress.value = index + cursor / chunks.length;
-            status.textContent =
-              'بررسی روی دستگاه · ' + fa(Math.floor((100 * progress.value) / order.length)) + '٪';
-            if (performance.now() - lastPaint > 450) {
-              show(hits);
-              lastPaint = performance.now();
-            }
-          }
-        }
-        if (index % 6 === 5) await new Promise((resolve) => setTimeout(resolve, 0));
+        hasText = hits.length > 0;
       }
+      if (language !== 'fa')
+        for (const [index, part] of order.entries()) {
+          if (run !== revision) return;
+          let text = texts.get(part);
+          if (text === undefined) {
+            try {
+              text = await source.text(part);
+            } catch {
+              missing++;
+              continue;
+            }
+            if (run !== revision) return;
+            texts.set(part, text);
+          }
+          if (text.trim()) hasText = true;
+          if (!semantic) {
+            const key = normalize(text);
+            if (key.includes(query)) {
+              const positions = [];
+              normalize(text, positions);
+              for (
+                let pos = key.indexOf(query);
+                pos >= 0 && hits.length < 1000;
+                pos = key.indexOf(query, pos + query.length)
+              ) {
+                const offset = positions[pos];
+                hits.push({
+                  part,
+                  offset,
+                  text: text.slice(offset, positions[pos + query.length - 1] + 1),
+                });
+              }
+            }
+          } else if (text.trim()) {
+            const chunks = passages(text);
+            const cacheKey = active.id + ':e5-v1:' + part;
+            const indexed = hasIndex(active.id)
+              ? (await window.luma.index({ action: 'vectors', id: active.id, part })).value || []
+              : [];
+            const cached =
+              indexed.length === chunks.length
+                ? []
+                : (await db.get('vectors', cacheKey).catch(() => null)) || [];
+            const vectors = indexed.length >= cached.length ? indexed : cached;
+            if (run !== revision) return;
+            let cursor = 0;
+            while (cursor < chunks.length) {
+              if (cursor >= vectors.length) {
+                const batch = chunks.slice(cursor, cursor + 4).map((chunk) => 'passage: ' + chunk.text);
+                const encoded = await embed(batch);
+                if (run !== revision) return;
+                vectors.push(...encoded);
+                if (vectors.length % 16 === 0 || vectors.length === chunks.length)
+                  await db.put('vectors', vectors, cacheKey).catch(() => {
+                    saved = false;
+                  });
+                if (run !== revision) return;
+              }
+              while (cursor < vectors.length && cursor < chunks.length) {
+                const chunk = chunks[cursor];
+                const score = similarity(vector, vectors[cursor]);
+                hits.push({ ...chunk, part, score });
+                cursor++;
+              }
+              hits.sort((a, b) => b.score - a.score);
+              hits.length = Math.min(20, hits.length);
+              progress.value = index + cursor / chunks.length;
+              status.textContent =
+                'بررسی روی دستگاه · ' + fa(Math.floor((100 * progress.value) / order.length)) + '٪';
+              if (performance.now() - lastPaint > 450) {
+                show(hits);
+                lastPaint = performance.now();
+              }
+            }
+          }
+          if (index % 6 === 5) await new Promise((resolve) => setTimeout(resolve, 0));
+        }
       if (run !== revision) return;
+      if (language === 'both') {
+        const translated = hits.filter((hit) => hit.unitId);
+        for (let i = hits.length - 1; i >= 0; i--) {
+          const hit = hits[i];
+          if (
+            !hit.unitId &&
+            translated.some(
+              (fa) =>
+                fa.part === hit.part &&
+                fa.sourceHint.length >= 24 &&
+                normalize(hit.text).includes(fa.sourceHint),
+            )
+          )
+            hits.splice(i, 1);
+        }
+      }
       show(hits);
       status.textContent = !hasText
         ? 'این محدوده متن قابل جست‌وجو ندارد.'
@@ -279,13 +388,27 @@ export function setupSearch({ $, db, hasIndex, current, render, textRange, fa })
     hint();
     if (!semantic && input.value.trim()) timer = setTimeout(search, 230);
   };
-  $('scope').onchange = () => search();
+  $('scope').onchange = $('searchLanguage').onchange = () => search();
+  $('languageMode').addEventListener('change', () => {
+    if (
+      $('searchLanguage').value === 'auto' &&
+      !$('findPane').hidden &&
+      !$('sidebar').hidden &&
+      input.value.trim()
+    )
+      search();
+  });
   mode(false);
   return {
     reset,
     locate,
     async reveal(hit) {
       const { active, source } = current();
+      if (hit.unitId) {
+        selected = { ...hit, part: hit.section - 1 };
+        locate();
+        return;
+      }
       const raw = await source.text(hit.section - 1);
       if (current().active !== active) return;
       selected = {
@@ -305,7 +428,7 @@ export function setupSearch({ $, db, hasIndex, current, render, textRange, fa })
       input.focus();
     },
     partChanged() {
-      if ($('scope').value === 'part') {
+      if (!navigating && $('scope').value === 'part') {
         if (semantic || $('findPane').hidden || $('sidebar').hidden) input.oninput();
         else search();
       }

@@ -1761,6 +1761,15 @@ footer :is(#prev, #next):is(:hover, :focus-visible) {
   flex-direction: column;
   gap: 12px;
 }
+#searchLanguage {
+  align-self: flex-start;
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+#matches .result small {
+  color: var(--muted);
+  font-size: 12px;
+}
 #chapters,
 #matches {
   overflow: auto;
