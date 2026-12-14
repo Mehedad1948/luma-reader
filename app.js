@@ -32,7 +32,6 @@ import {
   List,
   ArrowRight,
   Bookmark,
-  Volume2,
   Minus,
   ChevronLeft,
   ChevronRight,
@@ -77,7 +76,6 @@ const icons = {
   List,
   ArrowRight,
   Bookmark,
-  Volume2,
   Minus,
   ChevronLeft,
   ChevronRight,
@@ -496,15 +494,10 @@ async function read(book, hit) {
     notify('باز کردن کتاب ممکن نشد.');
   }
 }
-function stopSpeech() {
-  speechSynthesis.cancel();
-  $('speak').classList.remove('on');
-}
 async function render(index, offset = 0, fragment = '', originalOnly = false) {
   if (!source || index < 0 || index >= active.count) return;
   const id = ++renderId;
   rendering = true;
-  stopSpeech();
   highlights.reset();
   CSS.highlights.clear();
   $('page').textContent = '…';
@@ -574,7 +567,6 @@ $('back').onclick = () => {
   setPane(null, false);
   $('chapters').replaceChildren();
   $('summariesPane').replaceChildren();
-  stopSpeech();
   source.dispose();
   source = active = null;
   $('page').replaceChildren();
@@ -773,33 +765,6 @@ window.onresize = () => {
     if (active?.format === 'PDF' && source) render(active.position, active.offset);
   }, 200);
 };
-$('speak').onclick = async () => {
-  if ($('speak').classList.contains('on')) return stopSpeech();
-  const id = renderId;
-  const text =
-    $('languageMode').value === 'source'
-      ? await source.text(active.position)
-      : [...$('page').querySelectorAll('.tr-line:not(.untranslated)')].map((n) => n.textContent).join('\n');
-  if (id !== renderId) return;
-  if (!text) return notify('متنی برای خواندن پیدا نشد.');
-  const lang = /[\u0600-\u06ff]/.test(text) ? 'fa' : 'en';
-  const voice = speechSynthesis.getVoices().find((v) => v.localService && v.lang.startsWith(lang));
-  if (!voice) return notify('صدای محلی این زبان روی دستگاه موجود نیست.');
-  const chunks = text.match(/.{1,190}(?:\s|$)|.{1,190}/g) || [];
-  $('speak').classList.add('on');
-  function play() {
-    if (id !== renderId || !$('speak').classList.contains('on')) return;
-    if (!chunks.length) return stopSpeech();
-    const line = new SpeechSynthesisUtterance(chunks.shift());
-    line.voice = voice;
-    line.lang = voice.lang;
-    line.onend = play;
-    line.onerror = stopSpeech;
-    speechSynthesis.speak(line);
-  }
-  play();
-};
-
 function textRange(start, end) {
   const walker = document.createTreeWalker($('page'), NodeFilter.SHOW_TEXT);
   const range = new Range();
@@ -876,7 +841,6 @@ document.onkeydown = (e) => {
 };
 
 const research = setupResearch({ $, db, books, read, assistant, node, notify, fa, searchKey });
-speechSynthesis.getVoices();
 if (!(await db.get('settings', 'initialized'))) {
   $('add').disabled = true;
   await document.fonts.load('750 54px Vazir', 'کتاب');
