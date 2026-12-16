@@ -231,12 +231,16 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
         pendingMcpRefresh = false;
       }
       if (!valid()) return;
-      button.disabled = !state.enabled || preparingMcp;
+      button.disabled = !state.enabled || !state.shared || preparingMcp;
       status.textContent = !state.enabled ? 'دسترسی MCP را در مدیریت منابع روشن کنید.' :
+        !state.shared ? 'دسترسی این کتاب به MCP در مدیریت منابع فعال نیست.' :
         state.pending ? 'در انتظار خلاصه از ایجنت…' :
         savedText ? 'خلاصه در کتاب ذخیره شده است.' : 'پرامپت را به ایجنت متصل به لوما بدهید.';
     } catch {
-      if (valid()) status.textContent = 'وضعیت درخواست خوانده نشد.';
+      if (valid()) {
+        button.disabled = true;
+        status.textContent = 'وضعیت درخواست خوانده نشد.';
+      }
     } finally {
       if (valid() && !preparingMcp) summaryPoll = setTimeout(watchMcp, 2500);
     }
@@ -267,6 +271,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
       const state = await call(api.index({ action: 'summaryStatus', ...scope }));
       if (!valid()) return;
       if (!state.enabled) throw Error('دسترسی MCP را در مدیریت منابع روشن کنید.');
+      if (!state.shared) throw Error('دسترسی این کتاب به MCP در مدیریت منابع فعال نیست.');
       let request = state.pending;
       if (!request) {
         const pages = [];

@@ -1033,10 +1033,38 @@ dialog {
   width: min(510px, 90vw);
   max-height: 85dvh;
   box-shadow: 0 24px 80px #0e241b33;
+  opacity: 0;
+  transform: translateY(10px) scale(0.98);
+  transition: opacity 180ms ease, transform 180ms ease,
+    display 180ms allow-discrete, overlay 180ms allow-discrete;
+}
+dialog[open] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
 }
 dialog::backdrop {
   background: #0d231f66;
   backdrop-filter: blur(4px);
+  opacity: 0;
+  transition: opacity 180ms ease, display 180ms allow-discrete,
+    overlay 180ms allow-discrete;
+}
+dialog[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog, dialog::backdrop {
+    transition: none;
+  }
 }
 dialog header {
   justify-content: space-between;
@@ -2372,6 +2400,8 @@ footer :is(#prev, #next):is(:hover, :focus-visible) {
 }
 #mcpSummary {
   display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
   align-items: center;
   justify-content: space-between;
   flex: none;

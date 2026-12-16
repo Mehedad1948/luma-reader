@@ -20,9 +20,11 @@ export function summaryRequest(db, book, request) {
   if (request.action === 'summaryStatus') {
     const pending = db.prepare('SELECT id,expires FROM summary_jobs WHERE book=? AND start=? AND end=? AND expires>? AND text IS NULL')
       .get(book, request.start, request.end, now);
-    return { enabled: !!db.prepare('SELECT enabled FROM settings').get()?.enabled, pending };
+    return { enabled: !!db.prepare('SELECT enabled FROM settings').get()?.enabled,
+      shared: !!db.prepare('SELECT shared FROM books WHERE id=?').get(book)?.shared, pending };
   }
   if (!db.prepare('SELECT enabled FROM settings').get()?.enabled) throw Error('Enable MCP in Luma first.');
+  if (!db.prepare('SELECT shared FROM books WHERE id=?').get(book)?.shared) throw Error('Book unavailable.');
   const { start, end, title, source } = request;
   if (!Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(end) || end <= start ||
       typeof title !== 'string' || title.length > 2048 || !Array.isArray(source) ||
@@ -44,6 +46,7 @@ export function summaryRequest(db, book, request) {
 export function summaryTool(db, { requestId, offset, text }) {
   const job = db.prepare('SELECT * FROM summary_jobs WHERE id=? AND expires>?').get(requestId, Date.now());
   if (!job) throw Error('Summary request expired or unavailable. Copy a new prompt from Luma.');
+  if (!db.prepare('SELECT shared FROM books WHERE id=?').get(job.book)?.shared) throw Error('Book unavailable.');
   if (job.text !== null) {
     if (text === job.text) return { saved: true };
     throw Error('Summary already saved for this request.');

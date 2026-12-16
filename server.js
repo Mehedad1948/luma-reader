@@ -230,7 +230,7 @@ function chapterSummary(name, description, inputSchema, write = false) {
       }, write);
       return { content: [{ type: 'text', text: JSON.stringify(results) }], structuredContent: results };
     } catch (error) {
-      const message = /^(Enable MCP|Summary request expired|Summary already saved)/.test(error.message)
+      const message = /^(Enable MCP|Book unavailable|Summary request expired|Summary already saved)/.test(error.message)
         ? error.message : 'Summary unavailable. Open the latest Luma and try again.';
       return { isError: true, content: [{ type: 'text', text: message }] };
     } finally {
