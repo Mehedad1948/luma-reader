@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 110" width="1000" height="550">
+  <title>لوما</title>
+  <style>
+    .letters { fill: #125d4e }
+    .bridge { fill: #df8b29 }
+    @media (prefers-color-scheme: dark) {
+      .letters { fill: #80e4bb }
+      .bridge { fill: #ffcb74 }
+    }
+  </style>
+  <path class="bridge" d="M84 47Q100 34 116 47L113 55Q100 45 87 55Z"/>
+  <path class="letters" fill-rule="evenodd" d="
+    M2 5Q2 2 5 2H15Q18 2 18 5V47
+    C18 63 34 64 39.8 54
+    A26.5 26.5 0 1 1 45 74.16
+    C26 84 2 74 2 47Z
+    M53.5 58a12.5 12.5 0 1 0 25 0a12.5 12.5 0 1 0 -25 0Z
+    M198 5Q198 2 195 2H185Q182 2 182 5V47
+    C182 63 166 64 160.2 54
+    A26.5 26.5 0 1 0 137.5 84.27
+    C131 92 119 95 107 91.5
+    C98 89 95 103 104 106
+    C125 113 150 100 157.5 75.5
+    C176 83 198 73 198 47Z
+    M121.5 58a12.5 12.5 0 1 0 25 0a12.5 12.5 0 1 0 -25 0Z"/>
+</svg>

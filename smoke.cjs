@@ -1,4 +1,4 @@
-const { app } = require('electron');
+const { app, clipboard } = require('electron');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
@@ -89,9 +89,15 @@ app.once('browser-window-created', (_, win) => {
       await snap('shelf');
       await until("document.querySelectorAll('.card').length===4");
       console.log(await exec("el('shelf').innerText"));
+      await exec("document.querySelector('.card .more').click()");
+      assert(await exec("el('panel').open && el('inside').children.length===3 && [...el('inside').children].every(button=>button.matches('button') && button.querySelector('svg'))"));
+      await exec("el('panel').close();document.querySelector('.card .book-research').click()");
+      assert(await exec("!el('settings').hidden && el('sourceFilter').value===document.querySelector('.card .book').title"));
+      await exec("el('leaveSettings').click()");
+      await until("el('settings').hidden && !el('shelfView').hidden");
       await exec("el('resume').click()");
       await until("!!document.querySelector('#page article h1')");
-      await exec("el('next').click(); el('mark').click()");
+      await exec("el('next').click()");
       await until("document.querySelector('#page article h1')?.textContent.includes('سنگ')");
       await snap('epub');
       await exec(`window.selectPiece=(target,n=21)=>{
@@ -120,10 +126,78 @@ app.once('browser-window-created', (_, win) => {
       assert.equal(await exec('window.copied'), selectedText);
       await exec("hoverInk('rose');el('selectionBar').querySelector('.eraseNote').click()");
       assert(await exec("!CSS.highlights.has('rose')"));
-      await exec(
-        "el('readingButton').click(); el('columnWidth').value=580;el('columnWidth').dispatchEvent(new Event('input'))",
-      );
-      assert.equal(await exec("document.querySelector('#page article').offsetWidth"), 580);
+      assert.equal(await exec("el('selectionBar').querySelector('.copyText').textContent.trim()"), '');
+      await exec("selectPiece('#page article p')");
+      await until("!el('selectionBar').hidden");
+      await exec(`(async () => {
+        el('selectionBar').querySelector('.addNote').click();
+        const form = el('panel').querySelector('form');
+        form.querySelector('textarea').value = 'یادداشت آزمایشی';
+        form.requestSubmit();
+        const db = await new Promise(resolve => {
+          const request = indexedDB.open('luma');
+          request.onsuccess = () => resolve(request.result);
+        });
+        const books = await new Promise(resolve => {
+          const request = db.transaction('books').objectStore('books').getAll();
+          request.onsuccess = () => resolve(request.result);
+        });
+        db.close();
+        window.savedNote = books.flatMap(book => book.notes || []).find(note => note.comment === 'یادداشت آزمایشی');
+      })()`);
+      assert.equal(await exec('window.savedNote.text'), selectedText);
+      assert(await exec("!el('notesPane').hidden && el('notesPane').textContent.includes('یادداشت آزمایشی')"));
+      assert(await exec("el('sidebar').getBoundingClientRect().left >= el('viewport').getBoundingClientRect().right"));
+      const sidebarWidth = await exec("el('sidebar').offsetWidth");
+      const dragSidebar = async (delta) => {
+        const { x, y } = await exec(`(() => {
+          const grip = el('sidebarGrip').getBoundingClientRect();
+          return { x: Math.round(grip.left + grip.width / 2), y: Math.round(grip.top + grip.height / 2) };
+        })()`);
+        wc.debugger.attach('1.3');
+        try {
+          await wc.debugger.sendCommand('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', buttons: 1, x, y, clickCount: 1 });
+          assert(await exec("el('sidebar').classList.contains('resizing')"));
+          await wc.debugger.sendCommand('Input.dispatchMouseEvent', { type: 'mouseMoved', buttons: 1, x: x + delta, y });
+          await wc.debugger.sendCommand('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', buttons: 0, x: x + delta, y, clickCount: 1 });
+          assert(await exec("!el('sidebar').classList.contains('resizing')"));
+        } finally {
+          wc.debugger.detach();
+        }
+      };
+      await dragSidebar(-48);
+      assert.equal(await exec("el('sidebar').offsetWidth"), sidebarWidth + 48);
+      assert.equal(await exec("Number(localStorage.readerSidebarWidth)"), sidebarWidth + 48);
+      await exec("el('hideSidebar').click(); el('toc').click(); el('notesTab').click()");
+      assert.equal(await exec("el('sidebar').offsetWidth"), sidebarWidth + 48);
+      await dragSidebar(48);
+      assert.equal(await exec("el('sidebar').offsetWidth"), sidebarWidth);
+      await snap('reader-notes');
+      await exec("el('next').click()");
+      await until("!!document.querySelector('#page article h1') && !CSS.highlights.has('notes')");
+      await exec("el('notesPane').querySelector('button').click()");
+      await until("CSS.highlights.has('notes') && document.querySelector('#page article h1')?.textContent.includes('سنگ')");
+      await exec(`
+        el('notesPane').querySelector('.reader-note-edit').click();
+        const form = el('panel').querySelector('form');
+        form.querySelector('textarea').value = 'یادداشت ویرایش‌شده';
+        form.requestSubmit();
+      `);
+      assert(await exec("el('notesPane').textContent.includes('یادداشت ویرایش‌شده')"));
+      await exec("el('notesPane').querySelector('.reader-note-edit').click(); el('panel').querySelector('.danger').click()");
+      assert(await exec("!el('notesPane').querySelector('.reader-note') && CSS.highlights.has('notes')"));
+      await exec("el('hideSidebar').click(); hoverInk('notes'); el('selectionBar').querySelector('.eraseNote').click()");
+      console.log('Reader notes can be saved, revisited, edited, and removed independently of their highlight.');
+      await exec("el('readingButton').click()");
+      for (const width of [20, 100, 50]) {
+        await exec(`el('columnWidth').value=${width};el('columnWidth').dispatchEvent(new Event('input'))`);
+        assert(
+          await exec(
+            `Math.abs(document.querySelector('#page article').getBoundingClientRect().width - el('page').clientWidth * ${width} / 100) < 1`,
+          ),
+        );
+        assert.equal(await exec("el('widthValue').textContent"), width.toLocaleString('fa') + '٪');
+      }
       await exec("el('larger').click()");
       assert.equal(
         await exec("getComputedStyle(document.querySelector('#page article')).fontSize"),
@@ -132,7 +206,7 @@ app.once('browser-window-created', (_, win) => {
       await snap('column');
       await exec("el('smaller').click()");
       await exec("el('widthDefault').click();el('readingOptions').hidePopover();el('toast').hidePopover()");
-      assert.equal(await exec('localStorage.columnWidth'), '940');
+      assert.equal(await exec('localStorage.columnWidthPercent'), '75');
       await exec("el('toc').click(); el('focusMode').click()");
       assert(
         await exec(
@@ -147,9 +221,26 @@ app.once('browser-window-created', (_, win) => {
         "getSelection().selectAllChildren(document.querySelector('#page article p'));el('highlight').click()",
       );
       assert.equal(await exec("CSS.highlights.get('notes').size"), 1);
-      await exec("el('toc').click(); el('marksTab').click()");
-      assert.equal(await exec("el('chapters').querySelectorAll('button').length"), 1);
-      await exec("el('chaptersTab').click()");
+      await exec("el('prev').click()");
+      await until("!!document.querySelector('#page article h1') && !CSS.highlights.has('notes')");
+      await exec("selectPiece('#page article p')");
+      await until("!el('selectionBar').hidden");
+      await exec("ink('mint'); el('next').click()");
+      await until("document.querySelector('#page article h1')?.textContent.includes('سنگ') && CSS.highlights.has('notes')");
+      await exec("el('toc').click(); el('highlightsPane').style.maxHeight='96px'; el('highlightsTab').click()");
+      assert.deepEqual(await exec("[...el('highlightsPane').querySelectorAll('section')].map(group => group.dataset.start)"), ['0', '1']);
+      assert(await exec("el('highlightsPane').scrollTop > 0 && el('highlightsPane').querySelector('[aria-current]').textContent.includes('سنگ')"));
+      await exec("el('highlightsPane').style.maxHeight=''");
+      await snap('reader-highlights');
+      await exec("el('highlightsPane').querySelector('.highlight-jump').click()");
+      await until("CSS.highlights.has('mint') && el('highlightsPane').querySelector('[aria-current]').closest('section').dataset.start === '0'");
+      await exec("el('highlightsPane').querySelector('.danger').click(); el('next').click()");
+      await until("el('highlightsPane').querySelectorAll('.highlight-chapter').length === 1 && CSS.highlights.has('notes')");
+      await exec("el('hideSidebar').click(); el('highlight').click()");
+      assert(await exec("!el('highlightsPane').hidden"));
+      await exec("el('hideSidebar').click()");
+      await exec("el('toc').click()");
+      assert(await exec("!el('mark') && !el('marksTab') && el('chapters').querySelector('.selected')"));
       await snap('chapters');
       await exec("el('toc').click();el('ai').click()");
       await until("el('assistant').open && el('engine').options.length===4");
@@ -163,9 +254,16 @@ app.once('browser-window-created', (_, win) => {
       const firstPrompt = await readPrompt();
       assert.match(firstPrompt, /bookId: [a-f0-9]{64}/);
       assert.match(firstPrompt, /get_translation_units.*missingOnly=true/);
-      await exec("el('mcpTranslation').open=true;el('copyMcpTranslation').click()");
-      await until("el('mcpTranslationFeedback').textContent === 'پرامپت کپی شد.'");
-      assert.equal(await exec('window.copied'), firstPrompt);
+      let copiedPrompt;
+      const writeText = clipboard.writeText;
+      clipboard.writeText = async (text) => { copiedPrompt = text; };
+      try {
+        await exec("el('mcpTranslation').open=true;el('copyMcpTranslation').click()");
+        await until("el('mcpTranslationFeedback').textContent === 'پرامپت کپی شد.'");
+        assert.equal(copiedPrompt, firstPrompt);
+      } finally {
+        clipboard.writeText = writeText;
+      }
       await exec("window.firstPart=el('part').selectedIndex;el('part').selectedIndex=(firstPart+1)%el('part').options.length;el('part').dispatchEvent(new Event('change'))");
       await until("!el('copyMcpTranslation').disabled");
       assert.notEqual(await readPrompt(), firstPrompt);
@@ -201,6 +299,20 @@ app.once('browser-window-created', (_, win) => {
       await until(
         "CSS.highlights.get('sky')?.size===1 && !!document.querySelector('p .tr-original[hidden]')",
       );
+      await exec("selectPiece('#page p .tr-line',8)");
+      await until("!el('selectionBar').hidden");
+      await exec(`
+        el('selectionBar').querySelector('.addNote').click();
+        const editor = el('panel').querySelector('form');
+        editor.querySelector('textarea').value = 'یادداشت روی ترجمه';
+        editor.requestSubmit();
+      `);
+      assert(await exec("el('notesPane').textContent.includes('یادداشت روی ترجمه')"));
+      await exec("el('languageMode').value='source'; el('languageMode').dispatchEvent(new Event('change'))");
+      await until("!!document.querySelector('article h1') && !document.querySelector('.tr-line')");
+      await exec("el('notesPane').querySelector('button').click()");
+      await until("el('languageMode').value==='fa' && CSS.highlights.get('sky')?.size===1");
+      await exec("el('notesPane').querySelector('.reader-note-edit').click(); el('panel').querySelector('.danger').click(); el('hideSidebar').click()");
       await exec(
         "document.querySelector('p .tr-actions button:last-child').click(); el('trInput').value='ویرایش دستی';el('saveUnit').click()",
       );
@@ -261,7 +373,7 @@ app.once('browser-window-created', (_, win) => {
         "el('leaveSettings').click();el('assistant').close();el('back').click();el('resume').click()",
       );
       await until(
-        "document.querySelector('#page article h1')?.textContent.includes('سنگ') && el('mark').classList.contains('on')",
+        "document.querySelector('#page article h1')?.textContent.includes('سنگ')",
       );
       await until("CSS.highlights.get('notes')?.size===1");
       await exec(
@@ -275,6 +387,11 @@ app.once('browser-window-created', (_, win) => {
       await delay(120);
       assert(await exec("hoverInk('lilac')"));
       await snap('pdf-ink');
+      await exec("el('highlight').click()");
+      await until("el('highlightsPane').querySelector('[aria-current]')?.textContent.includes('صفحه')");
+      await exec("el('hideSidebar').click()");
+      await until("CSS.highlights.has('lilac')");
+      assert(await exec("hoverInk('lilac')"));
       await exec("el('selectionBar').querySelector('.eraseNote').click()");
       assert(await exec("!CSS.highlights.has('lilac')"));
       await exec("el('toc').click();el('summariesTab').click()");

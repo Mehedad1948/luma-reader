@@ -141,7 +141,8 @@ function handle(channel: string, fn: (...args: any[]) => unknown) {
   ipcMain.handle(channel, async (event, ...args) => {
     if (event.senderFrame !== event.sender.mainFrame || event.senderFrame.url !== pathToFileURL(entry).href)
       return;
-    if (channel !== 'index' && channel !== 'copyImage' && args.length && !services.has(args[0])) return;
+    if (channel !== 'index' && channel !== 'copyImage' && channel !== 'copyText' && args.length && !services.has(args[0]))
+      return;
     try {
       return { value: await fn(...args) };
     } catch (error) {
@@ -150,6 +151,11 @@ function handle(channel: string, fn: (...args: any[]) => unknown) {
     }
   });
 }
+
+handle('copyText', (text: unknown) => {
+  if (typeof text !== 'string' || !text) throw Error('کپی متن انجام نشد.');
+  return clipboard.writeText(text);
+});
 
 handle('copyImage', (data: Uint8Array) => {
   const invalid = () => Error('کپی تصویر انجام نشد.');

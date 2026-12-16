@@ -21,7 +21,8 @@ for (const ext of ['wasm', 'mjs']) {
   const file = 'ort-wasm-simd-threaded.' + ext;
   await cp('node_modules/onnxruntime-web/dist/' + file, 'dist/' + file);
 }
-for (const path of ['index.html', 'style.css', 'icon.png', 'LICENSE']) await cp(path, 'dist/' + path);
+for (const path of ['index.html', 'style.css', 'Luma-Transparent.svg', 'icon.svg', 'icon.png', 'great-wave.jpg', 'LICENSE'])
+  await cp(path, 'dist/' + path);
 const pdf = 'node_modules/pdfjs-dist/';
 await cp(pdf + 'build/pdf.worker.min.mjs', 'dist/pdf.worker.min.mjs');
 for (const dir of ['standard_fonts', 'cmaps', 'wasm'])
@@ -34,6 +35,8 @@ for (const range of ['arabic', 'latin']) {
 }
 let licenses =
   'Multilingual E5 small (MIT) — intfloat, ONNX conversion by Xenova\nhttps://huggingface.co/Xenova/multilingual-e5-small\n\n';
+licenses +=
+  'The Great Wave off Kanagawa (public domain) — Katsushika Hokusai\nhttps://commons.wikimedia.org/wiki/File:Hokusai-_Kanagawa.jpg\n\n';
 const mit = await readFile('LICENSE', 'utf8');
 licenses +=
   'ONNX Runtime Web and Common\n' + mit.replace('2026 Luma contributors', 'Microsoft Corporation') + '\n\n';

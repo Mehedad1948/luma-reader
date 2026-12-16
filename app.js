@@ -33,7 +33,6 @@ import {
   LayoutGrid,
   List,
   ArrowRight,
-  Bookmark,
   Minus,
   ChevronLeft,
   ChevronRight,
@@ -78,7 +77,6 @@ const icons = {
   LayoutGrid,
   List,
   ArrowRight,
-  Bookmark,
   Minus,
   ChevronLeft,
   ChevronRight,
@@ -213,7 +211,7 @@ async function addBook(file, sample) {
       offset: 0,
       star: false,
       finished: false,
-      marks: [],
+      marks: [], // Older versions expect this field when opening the same library.
     };
     const tx = db.transaction(['books', 'files'], 'readwrite');
     await Promise.all([
@@ -321,6 +319,12 @@ function options(book) {
     draw();
     $('panel').close();
   });
+  finish.prepend(createElement(book.finished ? BookOpen : CircleCheck));
+  const search = button('پژوهش در این کتاب', () => {
+    $('panel').close();
+    research.open(book);
+  });
+  search.prepend(createElement(Search));
   const remove = button(
     'حذف از کتابخانه',
     () => {
@@ -329,7 +333,7 @@ function options(book) {
         node(
           'p',
           'hint',
-          'نسخهٔ داخل کتابخانه، نشانک‌ها، هایلایت‌ها، ترجمه‌ها، خلاصه‌ها و پیش‌نویس‌ها حذف می‌شوند. فایل اصلی در جای خود می‌ماند.',
+          'نسخهٔ داخل کتابخانه، یادداشت‌ها، هایلایت‌ها، ترجمه‌ها، خلاصه‌ها و پیش‌نویس‌ها حذف می‌شوند. فایل اصلی در جای خود می‌ماند.',
         ),
         button('انصراف', () => $('panel').close()),
         button(
@@ -359,16 +363,7 @@ function options(book) {
     'danger',
   );
   remove.prepend(createElement(Trash2));
-  panel(
-    book.title,
-    node('span', 'hint', book.format + ' · ' + fa(book.count) + (book.format === 'PDF' ? ' صفحه' : ' بخش')),
-    finish,
-    button('پژوهش در این کتاب', () => {
-      $('panel').close();
-      research.open(book);
-    }),
-    remove,
-  );
+  panel(book.title, finish, search, remove);
 }
 
 function card(book) {
@@ -407,11 +402,14 @@ function card(book) {
     Heart,
     'heart' + (book.star ? ' on' : ''),
   );
-  container.append(
-    open,
+  const actions = node('div', 'book-actions');
+  actions.append(
     heart,
+    button('پژوهش در این کتاب', () => research.open(book), Search, 'book-research'),
     button('گزینه‌های کتاب', () => options(book), Ellipsis, 'more'),
   );
+  actions.lastElementChild.setAttribute('aria-haspopup', 'dialog');
+  container.append(open, actions);
   return container;
 }
 function draw() {
@@ -497,6 +495,10 @@ const highlights = setupHighlights({
   current: () => ({ source, active }),
   update: (book) => save(book).then(() => research.sync(book.id, 'highlights')),
   openPart: (part, translated) => (translated ? bilingual.switchTo('fa', part) : render(part, 0, '', true)),
+  openHighlights: () => setPane('highlights'),
+  openNotes: () => {
+    if (!$('reader').classList.contains('focus') && pane !== 'notes') setPane('notes');
+  },
 });
 let positionTimer;
 function storePosition() {
@@ -560,6 +562,7 @@ async function render(index, offset = 0, fragment = '', originalOnly = false) {
   }
   if (moved) {
     updateChapter();
+    if (pane === 'highlights') highlights.markChapter();
     search.partChanged();
   }
   active.offset = offset;
@@ -567,7 +570,6 @@ async function render(index, offset = 0, fragment = '', originalOnly = false) {
   $('focusNext').disabled = index === active.count - 1;
   $('next').disabled = index === active.count - 1 && active.finished;
   $('next').firstChild.textContent = index === active.count - 1 ? 'پایان' : 'بعدی';
-  $('mark').classList.toggle('on', active.marks.includes(index));
   $('page').style.setProperty('--size', size + 'px');
   try {
     const width = Math.round(Math.min(800, view.clientWidth - 48) * zoom);
@@ -612,6 +614,8 @@ $('back').onclick = () => {
   search.reset();
   setPane(null, false);
   $('chapters').replaceChildren();
+  $('highlightsPane').replaceChildren();
+  $('notesPane').replaceChildren();
   $('summariesPane').replaceChildren();
   source.dispose();
   source = active = null;
@@ -634,14 +638,6 @@ $('next').onclick = () => {
   save(active);
   $('back').click();
 };
-$('mark').onclick = () => {
-  const i = active.position;
-  if (active.marks.includes(i)) active.marks = active.marks.filter((n) => n !== i);
-  else active.marks.push(i);
-  $('mark').classList.toggle('on', active.marks.includes(i));
-  save(active);
-  drawChapters();
-};
 let pane = null;
 const search = setupSearch({
   $,
@@ -656,19 +652,25 @@ const search = setupSearch({
   fa,
 });
 function updateChapter() {
-  const current = $('chapters').querySelector('.selected');
+  const list = $('chapters');
+  const current = list.querySelector('.selected');
   current?.classList.remove('selected');
   current?.removeAttribute('aria-current');
-  const target = $('chapters').querySelector('[data-part="' + active.position + '"]');
+  const target = list.querySelector('[data-part="' + active.position + '"]');
   if (!target) return;
   target.classList.add('selected');
   target.setAttribute('aria-current', 'location');
-  target.scrollIntoView({ block: 'nearest' });
+  if (!list.clientHeight) return;
+  const top = list.getBoundingClientRect().top + list.clientTop;
+  const bottom = top + list.clientHeight;
+  const bounds = target.getBoundingClientRect();
+  if (bounds.top < top) list.scrollTop += bounds.top - top;
+  else if (bounds.bottom > bottom) list.scrollTop += bounds.bottom - bottom;
 }
 let chapterStatusRequest = 0;
 async function refreshChapterStatus() {
   const book = active;
-  if (!book || (pane !== 'chapters' && pane !== 'marks')) return;
+  if (!book || pane !== 'chapters') return;
   const request = ++chapterStatusRequest;
   try {
     const progress = await translation(book.id, 'progress');
@@ -687,8 +689,6 @@ function drawChapters() {
   const rows = document.createDocumentFragment();
   const term = searchKey($('filterSections').value);
   source.labels.forEach((label, i) => {
-    const marked = active.marks.includes(i);
-    if (pane === 'marks' && !marked) return;
     if (term && !searchKey(label + ' ' + (i + 1)).includes(term)) return;
     const row = button(label, () => render(i));
     row.dataset.part = i;
@@ -697,12 +697,11 @@ function drawChapters() {
     const badge = node('small', 'chapter-translation', 'ترجمهٔ کامل');
     badge.hidden = true;
     row.replaceChildren(title, badge);
-    if (marked) row.append(createElement(Bookmark));
     rows.append(row);
   });
   if (!rows.childNodes.length)
     rows.append(
-      node('p', 'hint', term ? 'موردی پیدا نشد.' : 'برای ذخیرهٔ این بخش، نشانک بالای صفحه را بزنید.'),
+      node('p', 'hint', term ? 'موردی پیدا نشد.' : 'فهرست این کتاب خالی است.'),
     );
   $('chapters').replaceChildren(rows);
   updateChapter();
@@ -711,6 +710,94 @@ function drawChapters() {
 window.addEventListener('focus', refreshChapterStatus);
 $('assistant').addEventListener('close', refreshChapterStatus);
 $('translationEdit').addEventListener('close', refreshChapterStatus);
+const sidebar = $('sidebar');
+const sidebarGrip = $('sidebarGrip');
+const sidebarTabs = $('sidebarTabs');
+const sidebarTabIndicator = $('sidebarTabIndicator');
+function positionSidebarTab() {
+  const tab = sidebarTabs.querySelector('.selected');
+  if (!tab || !sidebarTabs.offsetWidth) return;
+  const bounds = tab.getBoundingClientRect();
+  const tabsBounds = sidebarTabs.getBoundingClientRect();
+  sidebarTabIndicator.style.width = bounds.width + 'px';
+  sidebarTabIndicator.style.transform = 'translateX(' + (bounds.left - tabsBounds.left) + 'px)';
+  sidebarTabIndicator.hidden = false;
+  const scroller = sidebarTabs.parentElement;
+  const visible = scroller.getBoundingClientRect();
+  if (bounds.left < visible.left) scroller.scrollLeft += bounds.left - visible.left;
+  else if (bounds.right > visible.right) scroller.scrollLeft += bounds.right - visible.right;
+}
+new ResizeObserver(positionSidebarTab).observe(sidebarTabs.parentElement);
+document.fonts.ready.then(positionSidebarTab);
+const savedSidebarWidth = Number(localStorage.readerSidebarWidth);
+if (Number.isFinite(savedSidebarWidth) && savedSidebarWidth > 0)
+  sidebar.style.setProperty('--sidebar-width', savedSidebarWidth + 'px');
+let sidebarDrag;
+function sidebarWidthLimits() {
+  const style = getComputedStyle(sidebar);
+  const min = parseFloat(style.getPropertyValue('--sidebar-min'));
+  const max = Math.min(
+    parseFloat(style.getPropertyValue('--sidebar-max')),
+    $('workspace').clientWidth - parseFloat(style.getPropertyValue('--reader-min')),
+  );
+  return { min, max: Math.max(min, max) };
+}
+function refreshSidebarGrip() {
+  const { min, max } = sidebarWidthLimits();
+  sidebarGrip.setAttribute('aria-valuemin', min);
+  sidebarGrip.setAttribute('aria-valuemax', max);
+  sidebarGrip.setAttribute('aria-valuenow', sidebar.offsetWidth);
+}
+function resizeSidebar(width) {
+  const { min, max } = sidebarWidthLimits();
+  const clamped = Math.round(Math.max(min, Math.min(max, width)));
+  if (clamped === sidebar.offsetWidth) return;
+  sidebar.style.setProperty('--sidebar-width', clamped + 'px');
+  refreshSidebarGrip();
+}
+function resizeReadingView(offset) {
+  if (active.format === 'PDF') render(active.position, offset);
+  else view.scrollTop = offset * (view.scrollHeight - view.clientHeight);
+}
+function commitSidebarWidth(previousWidth, offset) {
+  if (!active || !sidebar.offsetWidth || previousWidth === sidebar.offsetWidth) return;
+  localStorage.readerSidebarWidth = sidebar.offsetWidth;
+  resizeReadingView(offset);
+}
+sidebarGrip.onpointerdown = (event) => {
+  if (event.button !== 0 || !active || sidebarDrag) return;
+  event.preventDefault();
+  storePosition();
+  sidebarDrag = { pointer: event.pointerId, x: event.clientX, width: sidebar.offsetWidth, offset: active.offset };
+  sidebarGrip.setPointerCapture(event.pointerId);
+  sidebar.classList.add('resizing');
+};
+document.addEventListener('pointermove', (event) => {
+  if (sidebarDrag?.pointer === event.pointerId)
+    resizeSidebar(sidebarDrag.width + sidebarDrag.x - event.clientX);
+});
+function finishSidebarDrag(event) {
+  if (!sidebarDrag || (event.type !== 'blur' && sidebarDrag.pointer !== event.pointerId)) return;
+  const { width, x, offset } = sidebarDrag;
+  sidebarDrag = null;
+  sidebar.classList.remove('resizing');
+  if (event.type === 'pointerup') resizeSidebar(width + x - event.clientX);
+  commitSidebarWidth(width, offset);
+}
+document.addEventListener('pointerup', finishSidebarDrag);
+document.addEventListener('pointercancel', finishSidebarDrag);
+window.addEventListener('blur', finishSidebarDrag);
+sidebarGrip.onkeydown = (event) => {
+  if (!active || sidebarDrag) return;
+  const width = sidebar.offsetWidth;
+  const { min, max } = sidebarWidthLimits();
+  const target = { ArrowLeft: width + 24, ArrowRight: width - 24, Home: min, End: max }[event.key];
+  if (target === undefined) return;
+  event.preventDefault();
+  storePosition();
+  resizeSidebar(target);
+  commitSidebarWidth(width, active.offset);
+};
 function setPane(next, resize = true) {
   const wasOpen = !!pane;
   if (resize && !rendering) storePosition();
@@ -718,32 +805,37 @@ function setPane(next, resize = true) {
     search.hide();
   }
   pane = next;
-  $('sidebar').hidden = !next;
-  $('sections').hidden = next === 'find' || next === 'summaries';
+  sidebar.hidden = !next;
+  if (next) refreshSidebarGrip();
+  $('sections').hidden = next !== 'chapters';
+  $('highlightsPane').hidden = next !== 'highlights';
+  $('notesPane').hidden = next !== 'notes';
   $('summariesPane').hidden = next !== 'summaries';
   $('findPane').hidden = next !== 'find';
   for (const [id, type] of Object.entries({
     chaptersTab: 'chapters',
-    marksTab: 'marks',
+    highlightsTab: 'highlights',
+    notesTab: 'notes',
     findTab: 'find',
     summariesTab: 'summaries',
   })) {
     $(id).classList.toggle('selected', type === next);
     $(id).setAttribute('aria-pressed', String(type === next));
   }
+  if (next) positionSidebarTab();
+  else sidebarTabIndicator.hidden = true;
   for (const [id, on] of [
-    ['toc', next === 'chapters' || next === 'marks' || next === 'summaries'],
+    ['toc', !!next && next !== 'find'],
     ['searchBook', next === 'find'],
   ]) {
     $(id).classList.toggle('selected', on);
     $(id).setAttribute('aria-expanded', String(on));
   }
   if (!resize) return;
-  if (wasOpen !== !!next) {
-    if (active.format === 'PDF') render(active.position, active.offset);
-    else view.scrollTop = active.offset * (view.scrollHeight - view.clientHeight);
-  }
+  if (wasOpen !== !!next) resizeReadingView(active.offset);
   if (next === 'find') search.open();
+  else if (next === 'highlights') highlights.drawHighlights(true);
+  else if (next === 'notes') highlights.drawNotes();
   else if (next === 'summaries') assistant.listSummaries();
   else if (next) {
     $('filterSections').value = '';
@@ -753,7 +845,8 @@ function setPane(next, resize = true) {
 $('filterSections').oninput = drawChapters;
 $('hideSidebar').onclick = () => setPane(null);
 $('chaptersTab').onclick = () => setPane('chapters');
-$('marksTab').onclick = () => setPane('marks');
+$('highlightsTab').onclick = () => setPane('highlights');
+$('notesTab').onclick = () => setPane('notes');
 $('summariesTab').onclick = () => setPane('summaries');
 $('findTab').onclick = () => setPane('find');
 $('toc').onclick = () => setPane(pane && pane !== 'find' ? null : 'chapters');
@@ -789,7 +882,7 @@ const zooming = () => active.format === 'PDF' && $('languageMode').value !== 'fa
 function showSize() {
   const pdf = zooming();
   $('sizeLabel').textContent = pdf ? 'بزرگ‌نمایی صفحه' : 'اندازهٔ متن';
-  $('sizeValue').textContent = pdf ? fa(Math.round(zoom * 100)) + '٪' : fa(size) + ' پیکسل';
+  $('sizeValue').textContent = pdf ? fa(Math.round(zoom * 100)) + '٪' : fa(size);
   $('smaller').disabled = pdf ? zoom <= 0.5 : size <= 14;
   $('larger').disabled = pdf ? zoom >= 3 : size >= 40;
 }
@@ -811,6 +904,7 @@ $('smaller').onclick = $('larger').onclick = (e) => {
 };
 let resizing;
 window.onresize = () => {
+  if (pane && sidebar.offsetWidth) refreshSidebarGrip();
   clearTimeout(resizing);
   resizing = setTimeout(() => {
     if (active?.format === 'PDF' && source) render(active.position, active.offset);

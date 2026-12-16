@@ -1,4 +1,4 @@
-import { Copy, Trash2, Check, Share2, createElement } from 'lucide';
+import { Copy, Trash2, Check, Share2, NotebookPen, Pencil, createElement } from 'lucide';
 
 const colors = { notes: 'زرد', mint: 'سبز', sky: 'آبی', rose: 'صورتی', lilac: 'بنفش' };
 const colorOf = (note) => (Object.hasOwn(colors, note?.color) ? note.color : 'notes');
@@ -68,7 +68,9 @@ function indexPage(page) {
   return { selected, resolve };
 }
 
-export function setupHighlights({ $, current, node, button, panel, notify, share, update, openPart }) {
+export function setupHighlights({
+  $, current, node, button, panel, notify, share, update, openPart, openHighlights, openNotes,
+}) {
   const page = $('page'),
     view = $('viewport'),
     bar = $('selectionBar');
@@ -81,6 +83,8 @@ export function setupHighlights({ $, current, node, button, panel, notify, share
   const painted = new Map();
   const byNote = new Map();
   const byElement = new Map();
+  const highlightsPane = $('highlightsPane');
+  let listRevision = 0;
   function hide() {
     clearTimeout(hideTimer);
     hideTimer = 0;
@@ -140,26 +144,30 @@ export function setupHighlights({ $, current, node, button, panel, notify, share
     getSelection().removeAllRanges();
     paint();
     update(current().active);
+    if (!highlightsPane.hidden) drawHighlights();
+    if (!$('notesPane').hidden) drawNotes();
+  }
+  function findHighlight(book, quote) {
+    return (book.notes || []).find(
+      (n) =>
+        n.part === quote.part &&
+        n.text === quote.text &&
+        (n.parts
+          ? JSON.stringify(n.parts) === JSON.stringify(quote.parts)
+          : quote.parts.length === 1 &&
+            quote.parts[0].key === 'source' &&
+            n.start === quote.parts[0].start &&
+            n.end === quote.parts[0].end),
+    );
   }
   function apply(color) {
     const { active } = current();
     if (!active) return;
     if (focusNote) focusNote.color = color;
     else if (draft) {
-      const notes = (active.notes ??= []);
-      const same = notes.find(
-        (n) =>
-          n.part === draft.part &&
-          n.text === draft.text &&
-          (n.parts
-            ? JSON.stringify(n.parts) === JSON.stringify(draft.parts)
-            : draft.parts.length === 1 &&
-              draft.parts[0].key === 'source' &&
-              n.start === draft.parts[0].start &&
-              n.end === draft.parts[0].end),
-      );
+      const same = findHighlight(active, draft);
       if (same) same.color = color;
-      else notes.push({ ...draft, color });
+      else (active.notes ??= []).push({ ...draft, color });
     } else return;
     saveChange();
   }
@@ -192,10 +200,143 @@ export function setupHighlights({ $, current, node, button, panel, notify, share
       notify('کپی انجام نشد. از میان‌بر کپی استفاده کنید.');
     }
   }
+  function editNote(quote, saved) {
+    const { active } = current();
+    if (!active || !quote) return;
+    const existing = saved ? quote : findHighlight(active, quote);
+    const excerpt = node('blockquote', 'note-editor-quote', quote.text);
+    excerpt.dir = 'auto';
+    const form = node('form', 'note-editor');
+    const input = node('textarea');
+    input.dir = 'auto';
+    input.rows = 4;
+    input.required = true;
+    input.setAttribute('aria-label', 'متن یادداشت');
+    input.placeholder = 'یادداشت خود را بنویسید…';
+    input.value = existing?.comment || '';
+    const actions = node('div', 'row');
+    const save = button('ذخیرهٔ یادداشت', null, null, 'primary');
+    save.type = 'submit';
+    actions.append(save);
+    if (existing?.comment) {
+      const erase = button('حذف یادداشت', () => {
+        delete existing.comment;
+        $('panel').close();
+        saveChange();
+      }, null, 'danger');
+      erase.type = 'button';
+      actions.append(erase);
+    }
+    form.append(input, actions);
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      const comment = input.value.trim();
+      if (!comment) {
+        input.focus();
+        return notify('متن یادداشت را وارد کنید.');
+      }
+      if (existing) existing.comment = comment;
+      else (active.notes ??= []).push({ ...quote, comment });
+      $('panel').close();
+      saveChange();
+      openNotes();
+    };
+    hide();
+    getSelection().removeAllRanges();
+    panel(existing?.comment ? 'ویرایش یادداشت' : 'افزودن یادداشت', excerpt, form);
+    input.focus();
+  }
+  async function goTo(note) {
+    const { active } = current();
+    await openPart(note.part, note.parts?.some((part) => part.key !== 'source'));
+    if (current().active !== active || active.position !== note.part) return;
+    const range = byNote.get(note)?.find((item) => item.getClientRects().length);
+    if (!range) return notify('محل متن انتخاب‌شده پیدا نشد.');
+    view.scrollTop += range.getBoundingClientRect().top - view.getBoundingClientRect().top - 85;
+  }
+  function markChapter(reveal = false) {
+    const position = current().active.position;
+    const groups = [...highlightsPane.children];
+    const chapter = groups.find((group) => +group.dataset.start <= position && position < +group.dataset.end);
+    highlightsPane.querySelector('[aria-current]')?.removeAttribute('aria-current');
+    chapter?.querySelector('h3').setAttribute('aria-current', 'location');
+    if (!reveal) return;
+    const target = chapter || groups.find((group) => +group.dataset.start > position) || groups.at(-1);
+    if (target)
+      highlightsPane.scrollTop += target.getBoundingClientRect().top - highlightsPane.getBoundingClientRect().top - 12;
+  }
+  async function drawHighlights(reveal = false) {
+    const { active, source } = current();
+    const revision = ++listRevision;
+    const notes = [...(active.notes || [])].sort((a, b) => a.part - b.part);
+    const list = document.createDocumentFragment();
+    let chapter, group;
+    for (const note of notes) {
+      if (!chapter || note.part >= chapter.end) {
+        const label = source.labels[note.part];
+        chapter = source.chapter
+          ? await source.chapter(note.part)
+          : { start: note.part, end: note.part + 1, label };
+        if (revision !== listRevision || current().active !== active || highlightsPane.hidden) return;
+        group = node('section', 'highlight-chapter');
+        group.dataset.start = chapter.start;
+        group.dataset.end = chapter.end;
+        const heading = node('h3');
+        heading.append(node('bdi', '', chapter.label));
+        group.append(heading);
+        list.append(group);
+      }
+      const row = node('div', 'highlight-row');
+      row.dataset.color = colorOf(note);
+      const jump = node('button', 'highlight-jump');
+      jump.onclick = () => goTo(note);
+      const excerpt = node('span', 'highlight-excerpt', note.text);
+      excerpt.dir = 'auto';
+      jump.append(excerpt);
+      if (chapter.end - chapter.start > 1)
+        jump.append(node('small', '', source.labels[note.part]));
+      row.append(
+        jump,
+        button('کپی متن', () => copy(note.text), Copy),
+        button(note.comment ? 'حذف هایلایت و یادداشت' : 'حذف هایلایت', () => remove(note), Trash2, 'danger'),
+      );
+      group.append(row);
+    }
+    if (!list.childNodes.length)
+      list.append(node('p', 'hint', 'برای افزودن هایلایت، بخشی از متن را انتخاب کنید و رنگی را بزنید.'));
+    const offset = highlightsPane.scrollTop;
+    highlightsPane.replaceChildren(list);
+    highlightsPane.scrollTop = reveal ? 0 : offset;
+    markChapter(reveal);
+  }
+  function drawNotes() {
+    const { active, source } = current();
+    const notes = (active?.notes || []).filter((note) => note.comment).sort((a, b) => a.part - b.part);
+    const rows = notes.map((note) => {
+      const row = node('div', 'reader-note');
+      const jump = button(source.labels[note.part], () => goTo(note));
+      const text = node('strong', 'reader-note-text', note.comment);
+      const excerpt = node('small', 'reader-note-quote', note.text);
+      const location = node('small', 'reader-note-location', source.labels[note.part]);
+      for (const element of [text, excerpt, location]) element.dir = 'auto';
+      jump.setAttribute('aria-label', 'رفتن به محل یادداشت «' + note.comment + '»');
+      jump.replaceChildren(text, excerpt, location);
+      row.append(jump, button('ویرایش یادداشت', () => editNote(note, true), Pencil, 'reader-note-edit'));
+      return row;
+    });
+    if (!rows.length)
+      rows.push(node('p', 'hint', 'متنی را انتخاب کنید و دکمهٔ افزودن یادداشت را بزنید.'));
+    $('notesPane').replaceChildren(...rows);
+  }
   const copyButton = button('کپی متن', () => copy((focusNote || draft).text), Copy, 'copyText');
-  copyButton.append('کپی');
+  const noteButton = button(
+    'افزودن یادداشت',
+    () => editNote(focusNote || draft, !!focusNote),
+    NotebookPen,
+    'addNote',
+  );
   const erase = button('حذف هایلایت', () => remove(focusNote), Trash2, 'eraseNote');
-  bar.append(copyButton);
+  bar.append(copyButton, noteButton);
   for (const [key, name] of Object.entries(colors)) {
     const swatch = button('هایلایت ' + name, () => apply(key), null, 'swatch');
     swatch.dataset.color = key;
@@ -230,6 +371,10 @@ export function setupHighlights({ $, current, node, button, panel, notify, share
     clearTimeout(hideTimer);
     hideTimer = 0;
     focusNote = note;
+    noteButton.title = note?.comment ? 'ویرایش یادداشت' : 'افزودن یادداشت';
+    noteButton.setAttribute('aria-label', noteButton.title);
+    erase.title = note?.comment ? 'حذف هایلایت و یادداشت' : 'حذف هایلایت';
+    erase.setAttribute('aria-label', erase.title);
     erase.hidden = !note;
     for (const el of bar.querySelectorAll('.swatch'))
       el.setAttribute('aria-pressed', String(!!note && colorOf(note) === el.dataset.color));
@@ -307,58 +452,16 @@ export function setupHighlights({ $, current, node, button, panel, notify, share
   };
   $('highlight').onmousedown = (e) => e.preventDefault();
   $('highlight').onclick = () => {
-    const { active, source } = current();
     draft = selection();
     focusNote = null;
     if (draft) return apply('notes');
     hide();
-    const rows = (active.notes || []).map((note) => {
-      const row = node('div', 'row noteItem');
-      const go = button(
-        source.labels[note.part],
-        async () => {
-          $('panel').close();
-          await openPart(
-            note.part,
-            note.parts?.some((p) => p.key !== 'source'),
-          );
-          const range = byNote.get(note)?.find((r) => r.getClientRects().length);
-          if (!range) return notify('متن این هایلایت تغییر کرده است.');
-          view.scrollTop += range.getBoundingClientRect().top - view.getBoundingClientRect().top - 85;
-        },
-        null,
-        'result',
-      );
-      const excerpt = node('small', '', note.text.slice(0, 170));
-      excerpt.dir = 'auto';
-      go.append(excerpt);
-      row.dataset.color = colorOf(note);
-      row.append(
-        go,
-        button('کپی متن', () => copy(note.text), Copy),
-        button(
-          'حذف هایلایت',
-          () => {
-            remove(note);
-            row.remove();
-          },
-          Trash2,
-          'danger',
-        ),
-      );
-      return row;
-    });
-    panel(
-      'هایلایت‌ها',
-      node(
-        'p',
-        'hint',
-        'بخشی از متن را انتخاب کنید و رنگ دلخواه را بزنید. برای تغییر رنگ، نشانگر را روی هایلایت ببرید.',
-      ),
-      ...rows,
-    );
+    openHighlights();
   };
   return {
+    drawHighlights,
+    markChapter,
+    drawNotes,
     paint,
     reset,
     dismiss() {

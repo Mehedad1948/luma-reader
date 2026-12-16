@@ -12,7 +12,12 @@ module.exports = {
   makers: [
     {
       name: '@electron-forge/maker-squirrel',
-      config: { name: 'Luma', setupExe: 'Luma-Setup.exe', setupIcon: 'icon.ico' },
+      config: {
+        name: 'Luma',
+        setupExe: 'Luma-Setup.exe',
+        setupIcon: 'icon.ico',
+        loadingGif: 'installer-loading.gif',
+      },
     },
     { name: '@electron-forge/maker-dmg', config: { format: 'ULFO' } },
   ],

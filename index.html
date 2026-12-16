@@ -8,13 +8,14 @@
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>لوما</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="style.css" />
     <script type="module" src="app.js"></script>
   </head>
   <body>
     <div id="library">
       <aside id="rail">
-        <div class="brand"><img src="icon.png" alt="" />لوما</div>
+        <div class="brand"><span class="brand-mark" aria-hidden="true"></span>لوما</div>
         <nav id="categories">
           <button aria-current="page" data-filter="all" class="selected">
             <i data-icon="Library"></i>همهٔ کتاب‌ها
@@ -83,8 +84,10 @@
         <div id="researchScroll">
           <section id="discover">
             <div class="r-lead">
-              <div class="eyebrow"><i data-icon="ScanText"></i>جست‌وجوی آفلاین</div>
-              <h1>دنبال چه می‌گردید؟</h1>
+              <div class="r-lead-heading">
+                <div class="eyebrow"><i data-icon="ScanText"></i>جست‌وجوی آفلاین</div>
+                <h1>دنبال چه می‌گردید؟</h1>
+              </div>
               <form id="researchForm">
                 <div class="r-field">
                   <input
@@ -323,7 +326,6 @@
         <button aria-controls="sidebar" aria-expanded="false" id="searchBook" title="جست‌وجو در کتاب">
           <i data-icon="Search"></i>
         </button>
-        <button id="mark" title="نشانک"><i data-icon="Bookmark"></i></button>
         <button id="highlight" title="هایلایت متن انتخاب‌شده یا مرور هایلایت‌ها">
           <i data-icon="Highlighter"></i>
         </button>
@@ -354,12 +356,29 @@
       <div id="workspace">
         <aside id="sidebar" hidden aria-label="راهنمای مطالعه">
           <header>
-            <button id="chaptersTab">فهرست</button>
-            <button id="marksTab">نشانک‌ها</button>
-            <button id="summariesTab">خلاصه‌ها</button>
-            <button id="findTab">جست‌وجو</button>
-            <button id="hideSidebar" title="بستن نوار کناری"><i data-icon="X"></i></button>
+            <div class="sidebar-tab-scroller">
+              <nav id="sidebarTabs" aria-label="بخش‌های نوار کناری">
+                <button id="chaptersTab">فهرست</button>
+                <button id="highlightsTab" aria-controls="highlightsPane">هایلایت‌ها</button>
+                <button id="notesTab" aria-controls="notesPane">یادداشت‌ها</button>
+                <button id="summariesTab">خلاصه‌ها</button>
+                <button id="findTab">جست‌وجو</button>
+                <span id="sidebarTabIndicator" aria-hidden="true" hidden></span>
+              </nav>
+            </div>
+            <button id="hideSidebar" aria-controls="sidebar" aria-label="بستن نوار کناری" title="بستن نوار کناری">
+              <i data-icon="ChevronRight" aria-hidden="true"></i>
+            </button>
           </header>
+          <div
+            id="sidebarGrip"
+            role="separator"
+            tabindex="0"
+            aria-orientation="vertical"
+            aria-controls="sidebar"
+            aria-label="تنظیم عرض نوار کناری"
+            title="برای تنظیم عرض نوار کناری بکشید"
+          ></div>
           <div id="sections">
             <input
               id="filterSections"
@@ -370,6 +389,8 @@
             />
             <nav id="chapters" aria-label="فهرست کتاب"></nav>
           </div>
+          <section id="highlightsPane" hidden aria-label="هایلایت‌های این کتاب"></section>
+          <section id="notesPane" hidden aria-label="یادداشت‌های این کتاب"></section>
           <nav id="summariesPane" hidden aria-label="خلاصه‌های این کتاب"></nav>
           <section id="findPane" hidden>
             <div class="modes">
@@ -425,7 +446,7 @@
         </div>
       </footer>
     </div>
-    <div id="selectionBar" hidden role="group" aria-label="کپی، هایلایت و اشتراک‌گذاری متن"></div>
+    <div id="selectionBar" hidden role="group" aria-label="کپی، یادداشت، هایلایت و اشتراک‌گذاری متن"></div>
     <div id="readingOptions" popover aria-label="تنظیمات مطالعه">
       <div class="row">
         <strong>تنظیمات مطالعه</strong
@@ -451,10 +472,8 @@
       <div class="row">
         <label for="columnWidth">عرض ستون متن</label><output id="widthValue" for="columnWidth"></output>
       </div>
-      <input id="columnWidth" type="range" min="480" max="1240" value="940" step="20" />
-      <div class="row">
-        <small>باریک</small><button id="widthDefault">عرض پیش‌فرض</button><small>عریض</small>
-      </div>
+      <input id="columnWidth" type="range" min="20" max="100" value="75" step="1" />
+      <button id="widthDefault">عرض پیش‌فرض</button>
       <p class="hint" id="pdfWidthHint" hidden>
         عرض ستون برای ترجمه است. اندازهٔ صفحهٔ اصلی را با دکمه‌های − و + تغییر دهید.
       </p>
@@ -558,19 +577,23 @@
           </div>
           <details id="mcpTranslation" class="mcp-translation">
             <summary>
-              <span><i data-icon="Cable" aria-hidden="true"></i> ترجمه با ایجنت خودتان <bdi>MCP</bdi></span>
-              <small>برای ایجنت متصل به لوما، یک پرامپت آماده کپی کنید.</small>
+              <i data-icon="Cable" aria-hidden="true"></i>
+              ترجمه با ایجنت خودتان
+              <i data-icon="ChevronDown" class="mcp-translation-chevron" aria-hidden="true"></i>
             </summary>
             <div class="mcp-translation-body">
-              <p class="hint">پرامپت را در گفت‌وگو با ایجنت متصل به لوما بفرستید تا ترجمهٔ این محدوده را در کتاب ذخیره کند.</p>
-              <label for="mcpTranslationPrompt">پرامپت ترجمه <span id="mcpTranslationScope" dir="auto"></span></label>
-              <textarea id="mcpTranslationPrompt" rows="4" readonly></textarea>
-              <div class="mcp-translation-actions">
-                <button type="button" class="tint" id="copyMcpTranslation" disabled>کپی پرامپت</button>
-                <span id="mcpTranslationFeedback" class="hint" role="status"></span>
+              <div class="mcp-translation-intro">
+                <label for="mcpTranslationPrompt">پرامپت ترجمه <bdi id="mcpTranslationScope"></bdi></label>
+                <p id="mcpTranslationHint">پرامپت را در گفت‌وگو با ایجنتِ متصل به لوما جای‌گذاری کنید.</p>
               </div>
-              <p class="hint">برای راه‌اندازی، ایجنت را در «اتصال MCP» به لوما وصل کنید و در «دسترسی منابع»، گزینهٔ «خواندن و افزودن ترجمه» را برای این کتاب فعال کنید.</p>
-              <button type="button" class="link" id="openMcpTranslationSettings">تنظیمات MCP</button>
+              <textarea id="mcpTranslationPrompt" rows="3" readonly></textarea>
+              <div class="mcp-translation-actions">
+                <button type="button" class="primary" id="copyMcpTranslation" aria-describedby="mcpTranslationHint" disabled>
+                  <i data-icon="Copy" aria-hidden="true"></i> کپی پرامپت
+                </button>
+                <span id="mcpTranslationFeedback" role="status"></span>
+                <button type="button" class="link" id="openMcpTranslationSettings">تنظیمات MCP</button>
+              </div>
             </div>
           </details>
           <details id="termsPanel">

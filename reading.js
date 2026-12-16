@@ -79,29 +79,42 @@ export function setupReading({ $, current, render, fa }) {
     refresh();
   };
   view.addEventListener('scroll', refresh);
-  new ResizeObserver(refresh).observe(view);
   new ResizeObserver(refresh).observe(page);
 
   const popup = $('readingOptions'),
-    width = $('columnWidth');
+    width = $('columnWidth'),
+    widthValue = $('widthValue');
   // Earlier versions wrote 780 on startup, even when the user never adjusted it.
-  if (localStorage.columnWidth && (localStorage.columnWidth !== '780' || localStorage.widthChosen))
-    width.value = localStorage.columnWidth;
-  function applyWidth() {
-    const before = span() ? fraction() : 0;
-    page.style.setProperty('--column', width.value + 'px');
-    $('widthValue').textContent = fa(Number(width.value)) + ' پیکسل';
-    width.setAttribute('aria-valuetext', $('widthValue').textContent);
-    if (current()) {
-      localStorage.widthChosen = '1';
-      localStorage.columnWidth = width.value;
-    }
-    if (current()) view.scrollTop = before * span();
+  let legacyWidth = 0;
+  if (localStorage.columnWidthPercent) {
+    width.value = localStorage.columnWidthPercent;
+  } else if (localStorage.columnWidth !== '780' || localStorage.widthChosen) {
+    legacyWidth = Number(localStorage.columnWidth) || 0;
   }
-  width.oninput = applyWidth;
+  function applyWidth() {
+    page.style.setProperty('--column', width.value + '%');
+    const text = percent(Number(width.value) / 100);
+    widthValue.textContent = text;
+    width.setAttribute('aria-valuetext', text);
+  }
+  function saveWidth() {
+    const before = span() ? fraction() : 0;
+    legacyWidth = 0;
+    localStorage.columnWidthPercent = width.value;
+    applyWidth();
+    view.scrollTop = before * span();
+  }
+  new ResizeObserver(() => {
+    if (legacyWidth && view.clientWidth) {
+      width.value = Math.round((legacyWidth / view.clientWidth) * 100);
+      saveWidth();
+    }
+    refresh();
+  }).observe(view);
+  width.oninput = saveWidth;
   $('widthDefault').onclick = () => {
     width.value = width.defaultValue;
-    applyWidth();
+    saveWidth();
   };
   applyWidth();
   function position() {

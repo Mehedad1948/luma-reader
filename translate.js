@@ -60,7 +60,8 @@ export function setupTranslation({ $, db, current, notify, call, show }) {
   copyPrompt.onclick = async () => {
     const value = prompt.value;
     try {
-      await navigator.clipboard.writeText(value);
+      const result = await window.luma.copyText(value);
+      if (!result || result.error) throw Error();
       if (prompt.value === value) feedback.textContent = 'پرامپت کپی شد.';
     } catch {
       if (prompt.value !== value) return;

@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('luma', {
   index: (request: unknown) => ipcRenderer.invoke('index', request),
+  copyText: (text: string) => ipcRenderer.invoke('copyText', text),
   copyImage: (png: Uint8Array) => ipcRenderer.invoke('copyImage', png),
   services: () => ipcRenderer.invoke('services'),
   signup: (id: string) => ipcRenderer.invoke('signup', id),

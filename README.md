@@ -1,4 +1,4 @@
-<p align="center"><img src="icon.png" alt="" width="68"></p>
+<p align="center"><img src="icon.svg" alt="" width="68"></p>
 <h1 align="center">لوما · Luma</h1>
 <p align="center" dir="rtl"><strong>کتاب‌خوان و ابزار پژوهش فارسی و انگلیسی برای ویندوز و مک</strong></p>
 <p align="center" lang="en">A local EPUB and PDF reader with bilingual translation, cited answers, and MCP integration.</p>
