@@ -24,9 +24,9 @@
           <button data-filter="reading"><i data-icon="BookOpen"></i>در حال مطالعه</button>
           <button data-filter="star"><i data-icon="Heart"></i>علاقه‌مندی‌ها</button>
           <button data-filter="finished"><i data-icon="CircleCheck"></i>تمام‌شده‌ها</button>
-          <hr />
-          <button data-filter="EPUB"><i data-icon="Book"></i>EPUB</button>
-          <button data-filter="PDF"><i data-icon="FileText"></i>PDF</button>
+          <button data-filter="highlights"><i data-icon="Highlighter"></i>هایلایت‌ها</button>
+          <button data-filter="notes"><i data-icon="Notebook"></i>یادداشت‌ها</button>
+          <button data-filter="summaries"><i data-icon="FileText"></i>خلاصه‌ها</button>
         </nav>
         <div class="bottom">
           <button id="manage"><i data-icon="Settings"></i>تنظیمات هوش مصنوعی</button>
@@ -58,6 +58,11 @@
           <div class="shelf-heading">
             <h2 id="heading">کتابخانهٔ من</h2>
             <span id="count"></span>
+            <div id="formatFilters" class="toggle" role="group" aria-label="فیلتر قالب کتاب">
+              <button type="button" data-format="all" class="selected" aria-pressed="true">همه</button>
+              <button type="button" data-format="EPUB" aria-pressed="false">EPUB</button>
+              <button type="button" data-format="PDF" aria-pressed="false">PDF</button>
+            </div>
             <select id="sort" aria-label="ترتیب کتاب‌ها">
               <option value="recent">آخرین مطالعه</option>
               <option value="added">تازه‌ترین‌ها</option>
@@ -454,13 +459,35 @@
           <i data-icon="X"></i>
         </button>
       </div>
-      <div class="row themeRow">
-        <label for="readingTheme">پوسته</label>
-        <select id="readingTheme">
-          <option value="light">روشن</option>
-          <option value="dark">تیره</option>
-        </select>
-      </div>
+      <fieldset id="readingTheme">
+        <legend>پوسته</legend>
+        <div class="theme-grid">
+          <label class="theme-choice" data-theme="light">
+            <input type="radio" name="readingTheme" value="light" checked />
+            <span class="theme-swatch"><span aria-hidden="true">آ</span>روشن</span>
+          </label>
+          <label class="theme-choice" data-theme="sepia">
+            <input type="radio" name="readingTheme" value="sepia" />
+            <span class="theme-swatch"><span aria-hidden="true">آ</span>سپیا</span>
+          </label>
+          <label class="theme-choice" data-theme="paper">
+            <input type="radio" name="readingTheme" value="paper" />
+            <span class="theme-swatch"><span aria-hidden="true">آ</span>کاغذی</span>
+          </label>
+          <label class="theme-choice" data-theme="dark">
+            <input type="radio" name="readingTheme" value="dark" />
+            <span class="theme-swatch"><span aria-hidden="true">آ</span>تیره</span>
+          </label>
+          <label class="theme-choice" data-theme="contrast">
+            <input type="radio" name="readingTheme" value="contrast" />
+            <span class="theme-swatch"><span aria-hidden="true">آ</span>پرکنتراست</span>
+          </label>
+          <label class="theme-choice" data-theme="mint">
+            <input type="radio" name="readingTheme" value="mint" />
+            <span class="theme-swatch"><span aria-hidden="true">آ</span>سبز ملایم</span>
+          </label>
+        </div>
+      </fieldset>
       <div class="row sizeRow">
         <span id="sizeLabel">اندازهٔ متن</span>
         <div class="sizeSteps" dir="ltr" role="group" aria-labelledby="sizeLabel">
@@ -472,7 +499,7 @@
       <div class="row">
         <label for="columnWidth">عرض ستون متن</label><output id="widthValue" for="columnWidth"></output>
       </div>
-      <input id="columnWidth" type="range" min="20" max="100" value="75" step="1" />
+      <input id="columnWidth" type="range" min="240" max="1600" value="780" step="10" />
       <button id="widthDefault">عرض پیش‌فرض</button>
       <p class="hint" id="pdfWidthHint" hidden>
         عرض ستون برای ترجمه است. اندازهٔ صفحهٔ اصلی را با دکمه‌های − و + تغییر دهید.
@@ -629,10 +656,19 @@
         </div>
         <h1 id="summaryTitle" dir="auto" hidden></h1>
         <div id="mcpSummary" hidden>
-          <p id="mcpSummaryStatus" role="status"></p>
-          <button type="button" class="link" id="openMcpSummarySources">دسترسی کتاب</button>
-          <button type="button" class="link" id="openMcpSummarySettings">تنظیمات MCP</button>
-          <button id="copyMcpSummary" class="tint"><i data-icon="Copy"></i>کپی پرامپت</button>
+          <div class="mcp-summary-details">
+            <div class="mcp-summary-access">
+              <p id="mcpSummaryAccess" role="status"></p>
+              <button type="button" class="link" id="openMcpSummarySources">مدیریت دسترسی کتاب</button>
+            </div>
+            <p id="mcpSummaryStatus" role="status"></p>
+          </div>
+          <div class="mcp-summary-actions">
+            <button type="button" class="link" id="openMcpSummarySettings">تنظیمات MCP</button>
+            <button type="button" id="copyMcpSummary" class="tint" disabled>
+              <i data-icon="Copy" aria-hidden="true"></i>کپی پرامپت
+            </button>
+          </div>
         </div>
         <div id="summaryState" hidden>
           <div class="summary-state-heading">

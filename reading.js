@@ -1,4 +1,4 @@
-export function setupReading({ $, current, render, fa }) {
+export function setupReading({ $, current, continuous, render, fa }) {
   const view = $('viewport'),
     page = $('page'),
     slider = $('seek'),
@@ -8,6 +8,11 @@ export function setupReading({ $, current, render, fa }) {
     drag = false;
   const span = () => Math.max(0, view.scrollHeight - view.clientHeight);
   const fraction = () => (span() ? Math.max(0, Math.min(1, view.scrollTop / span())) : 1);
+  function seek(index, offset) {
+    const pdf = continuous();
+    if (pdf) pdf.seek(index, offset);
+    else view.scrollTop = offset * span();
+  }
   const percent = (value) => fa(Math.round(value * 100)) + '٪';
   const localLabel = () => (current().format === 'PDF' && scope.end - scope.start === 1 ? 'صفحه' : 'فصل');
   function showProgress(value) {
@@ -20,7 +25,8 @@ export function setupReading({ $, current, render, fa }) {
   function refresh() {
     const book = current();
     if (!book || !scope || drag) return;
-    const pos = book.position + fraction();
+    const pdf = continuous();
+    const pos = book.position + (pdf ? pdf.fraction(book.position) : fraction());
     const value = whole ? pos / book.count : (pos - scope.start) / (scope.end - scope.start);
     const caption = localLabel();
     const location =
@@ -30,7 +36,7 @@ export function setupReading({ $, current, render, fa }) {
     slider.setAttribute('aria-label', whole ? 'موقعیت در کل کتاب' : 'موقعیت در ' + caption);
     slider.value = Math.round(value * Number(slider.max));
     showProgress(value);
-    slider.disabled = !whole && scope.end - scope.start === 1 && !span();
+    slider.disabled = !whole && scope.end - scope.start === 1 && !(pdf ? pdf.span(book.position) : span());
     slider.title = slider.disabled ? 'تمام متن در همین نما دیده می‌شود' : slider.getAttribute('aria-label');
   }
   function begin() {
@@ -55,14 +61,14 @@ export function setupReading({ $, current, render, fa }) {
   slider.oninput = () => {
     drag = true;
     const { index, offset } = destination();
-    if (index === current().position) view.scrollTop = offset * span();
+    if (index === current().position) seek(index, offset);
     showProgress(Number(slider.value) / Number(slider.max));
   };
   slider.onchange = () => {
     drag = false;
     const { index, offset } = destination();
     if (index !== current().position) return render(index, offset);
-    view.scrollTop = offset * span();
+    seek(index, offset);
     refresh();
   };
   slider.onkeydown = (e) => {
@@ -78,35 +84,35 @@ export function setupReading({ $, current, render, fa }) {
     drag = false;
     refresh();
   };
-  view.addEventListener('scroll', refresh);
   new ResizeObserver(refresh).observe(page);
 
   const popup = $('readingOptions'),
     width = $('columnWidth'),
     widthValue = $('widthValue');
-  // Earlier versions wrote 780 on startup, even when the user never adjusted it.
-  let legacyWidth = 0;
-  if (localStorage.columnWidthPercent) {
-    width.value = localStorage.columnWidthPercent;
-  } else if (localStorage.columnWidth !== '780' || localStorage.widthChosen) {
-    legacyWidth = Number(localStorage.columnWidth) || 0;
+  let legacyPercent = 0;
+  if (Number(localStorage.columnWidthPx) > 0) {
+    width.value = localStorage.columnWidthPx;
+  } else if (Number(localStorage.columnWidthPercent) > 0) {
+    legacyPercent = Number(localStorage.columnWidthPercent);
+  } else if (Number(localStorage.columnWidth) > 0) {
+    width.value = localStorage.columnWidth;
   }
   function applyWidth() {
-    page.style.setProperty('--column', width.value + '%');
-    const text = percent(Number(width.value) / 100);
+    page.style.setProperty('--column', width.value + 'px');
+    const text = fa(Number(width.value)) + ' پیکسل';
     widthValue.textContent = text;
     width.setAttribute('aria-valuetext', text);
   }
   function saveWidth() {
     const before = span() ? fraction() : 0;
-    legacyWidth = 0;
-    localStorage.columnWidthPercent = width.value;
+    legacyPercent = 0;
+    localStorage.columnWidthPx = width.value;
     applyWidth();
-    view.scrollTop = before * span();
+    if (!continuous()) view.scrollTop = before * span();
   }
   new ResizeObserver(() => {
-    if (legacyWidth && view.clientWidth) {
-      width.value = Math.round((legacyWidth / view.clientWidth) * 100);
+    if (legacyPercent && view.clientWidth) {
+      width.value = view.clientWidth * legacyPercent / 100;
       saveWidth();
     }
     refresh();
@@ -119,9 +125,8 @@ export function setupReading({ $, current, render, fa }) {
   applyWidth();
   function position() {
     const button = $('readingButton').getBoundingClientRect();
-    popup.style.left =
-      Math.max(12, Math.min(button.left + button.width / 2 - 160, innerWidth - 332)) + 'px';
-    popup.style.top = button.bottom + 8 + 'px';
+    popup.style.setProperty('--popup-center', button.left + button.width / 2 + 'px');
+    popup.style.setProperty('--popup-top', button.bottom + 8 + 'px');
     $('pdfWidthHint').hidden = current()?.format !== 'PDF';
   }
   popup.onbeforetoggle = (event) => {

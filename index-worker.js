@@ -54,6 +54,8 @@ function perform({ action, id, ...a }) {
       false,
     );
   }
+  if (action === 'summaryBookIds')
+    return db.prepare('SELECT DISTINCT book FROM summary_jobs WHERE text IS NOT NULL').all().map(({ book }) => book);
   check(/^[0-9a-f]{64}$/.test(id));
   if (['startSummary', 'summaryStatus', 'summaryResults'].includes(action))
     return summaryRequest(db, id, { action, ...a });
@@ -151,7 +153,7 @@ function perform({ action, id, ...a }) {
 parentPort.on('message', ({ ticket, request }) => {
   try {
     const read =
-      ['status', 'vectors', 'search', 'pendingTranslation', 'searchTranslations', 'summaryStatus', 'summaryResults'].includes(
+      ['status', 'vectors', 'search', 'pendingTranslation', 'searchTranslations', 'summaryStatus', 'summaryResults', 'summaryBookIds'].includes(
         request.action,
       ) ||
       (request.action === 'translation' && ['progress', 'available', 'read', 'terms'].includes(request.op));

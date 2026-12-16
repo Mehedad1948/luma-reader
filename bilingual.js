@@ -95,12 +95,16 @@ export function setupBilingual({ $, node, current, render, notify, fa }) {
     root.classList.add('translated-page');
   }
   const stamp = (rows) => rows.reduce((n, r) => n + r.revision, 0);
-  async function page(book, source, part, width, originalOnly) {
-    const pdf = book.format === 'PDF';
-    let rows = await translation(book.id, 'read', { part }).catch(() => []);
+  async function preference(book, part, originalOnly) {
+    const rows = await translation(book.id, 'read', { part }).catch(() => []);
     const language = originalOnly
       ? 'source'
       : book.language || (rows.some((r) => r.translation) ? 'fa' : 'source');
+    return { language, rows };
+  }
+  async function page(book, source, part, width, originalOnly, preferred) {
+    const pdf = book.format === 'PDF';
+    let { language, rows } = preferred || (await preference(book, part, originalOnly));
     const original = language === 'source';
     let root;
     if (!pdf || original || language === 'both') root = await source.section(part, width);
@@ -153,5 +157,5 @@ export function setupBilingual({ $, node, current, render, notify, fa }) {
     }
   }
   window.addEventListener('focus', () => refresh().catch(() => {}));
-  return { page, show, switchTo, refresh };
+  return { page, preference, show, switchTo, refresh };
 }

@@ -180,15 +180,21 @@ async function pdf(bytes) {
         if (!dest) continue;
         const start = Number.isInteger(dest[0]) ? dest[0] : await doc.getPageIndex(dest[0]);
         if (start >= 0 && start < doc.numPages && !result.some((part) => part.start === start))
-          result.push({ start, label: entry.title || labels[start] });
+          result.push({ start, label: entry.title?.trim() || labels[start] });
       } catch {
         /* Ignore broken outline links. */
       }
     }
-    return result.sort((a, b) => a.start - b.start);
+    result.sort((a, b) => a.start - b.start);
+    if (result[0]?.start > 0) result.unshift({ start: 0, label: 'صفحات آغازین' });
+    return result.map((part, i) => ({ ...part, end: result[i + 1]?.start ?? doc.numPages }));
   }
-  async function page(index, width, thumbnail = false) {
+  function chapters() {
+    return (outline ??= ranges().catch(() => []));
+  }
+  async function page(index, width, { thumbnail = false, signal } = {}) {
     const source = await doc.getPage(index + 1);
+    signal?.throwIfAborted();
     const viewport = source.getViewport({ scale: width / source.getViewport({ scale: 1 }).width });
     const container = document.createElement('div');
     container.className = 'pdf';
@@ -202,30 +208,37 @@ async function pdf(bytes) {
     canvas.width = width * ratio;
     canvas.height = viewport.height * ratio;
     container.append(canvas);
-    await source.render({ canvas, viewport, transform: [ratio, 0, 0, ratio, 0, 0] }).promise;
-    if (thumbnail) return canvas.toDataURL('image/jpeg', 0.84);
-    const layer = document.createElement('div');
-    layer.className = 'textLayer';
-    container.append(layer);
-    await new TextLayer({
-      textContentSource: source.streamTextContent(),
-      container: layer,
-      viewport,
-    }).render();
-    return container;
+    const render = source.render({ canvas, viewport, transform: [ratio, 0, 0, ratio, 0, 0] });
+    let text;
+    const cancel = () => {
+      render.cancel();
+      text?.cancel();
+    };
+    signal?.addEventListener('abort', cancel, { once: true });
+    try {
+      await render.promise;
+      signal?.throwIfAborted();
+      if (thumbnail) return canvas.toDataURL('image/jpeg', 0.84);
+      const layer = document.createElement('div');
+      layer.className = 'textLayer';
+      container.append(layer);
+      text = new TextLayer({ textContentSource: source.streamTextContent(), container: layer, viewport });
+      await text.render();
+      return container;
+    } finally {
+      signal?.removeEventListener('abort', cancel);
+    }
   }
   return {
     title: meta.info?.Title,
     author: meta.info?.Author,
     labels,
+    chapters,
     async chapter(index) {
-      outline ??= ranges().catch(() => []);
-      const entries = await outline;
-      const i = entries.findLastIndex((part) => part.start <= index);
-      if (i < 0) return { start: index, end: index + 1, label: labels[index] };
-      return { ...entries[i], end: entries[i + 1]?.start ?? doc.numPages };
+      const entries = await chapters();
+      return entries.findLast((part) => part.start <= index) ?? { start: index, end: index + 1, label: labels[index] };
     },
-    thumbnail: () => page(0, 260, true),
+    thumbnail: () => page(0, 260, { thumbnail: true }),
     section: page,
     async text(i) {
       const content = await (await doc.getPage(i + 1)).getTextContent();

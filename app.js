@@ -23,7 +23,6 @@ import { LibraryLinearIcon as Library } from '@solar-icons/js/linear/library';
 import { Book2LinearIcon as BookOpen } from '@solar-icons/js/linear/book-2';
 import { HeartLinearIcon as Heart } from '@solar-icons/js/linear/heart';
 import { CheckCircleLinearIcon as CircleCheck } from '@solar-icons/js/linear/check-circle';
-import { BookLinearIcon as Book } from '@solar-icons/js/linear/book';
 import { FileTextLinearIcon as FileText } from '@solar-icons/js/linear/file-text';
 import { StarsLinearIcon as Sparkles } from '@solar-icons/js/linear/stars';
 import { MoonLinearIcon as Moon } from '@solar-icons/js/linear/moon';
@@ -43,7 +42,9 @@ import { DownloadLinearIcon as Download } from '@solar-icons/js/linear/download'
 import { MenuDotsLinearIcon as Ellipsis } from '@solar-icons/js/linear/menu-dots';
 import { TrashBinTrashLinearIcon as Trash2 } from '@solar-icons/js/linear/trash-bin-trash';
 import { HighlighterLinearIcon as Highlighter } from '@solar-icons/js/linear/highlighter';
+import { NotebookLinearIcon as Notebook } from '@solar-icons/js/linear/notebook';
 import { openDocument } from './books.js';
+import { createPdfScroll } from './pdf-scroll.js';
 import { artwork } from './art.js';
 import { setupSearch } from './search.js';
 import { setupAI } from './assistant.js';
@@ -66,7 +67,6 @@ const icons = {
   BookOpenIcon: BookOpen,
   HeartIcon: Heart,
   CircleCheckIcon: CircleCheck,
-  BookIcon: Book,
   FileTextIcon: FileText,
   SparklesIcon: Sparkles,
   MoonIcon: Moon,
@@ -86,6 +86,7 @@ const icons = {
   EllipsisIcon: Ellipsis,
   Trash2Icon: Trash2,
   HighlighterIcon: Highlighter,
+  NotebookIcon: Notebook,
 };
 createIcons({ icons, nameAttr: 'data-icon' });
 
@@ -140,10 +141,14 @@ const db = await openDB('luma', 2, {
 });
 const books = await db.getAll('books');
 let collection = 'all',
+  formatFilter = 'all',
   active,
   source,
   rendering = false,
   importing = false;
+const savedCollections = new Set(['highlights', 'notes', 'summaries']);
+let summaryBooks = null;
+let summaryCollectionRequest = 0;
 let list = localStorage.view === 'list';
 let zoom = Number(localStorage.zoom) || 1;
 let size = Number(localStorage.size) || 21;
@@ -172,17 +177,21 @@ const assistant = setupAI(
   bilingual.switchTo,
 );
 const readingTheme = $('readingTheme');
-const initialTheme = localStorage.theme === 'dark' ? 'dark' : 'light';
-document.documentElement.classList.toggle('dark', initialTheme === 'dark');
-readingTheme.value = initialTheme;
+const themeChoices = new Map(
+  Array.from(readingTheme.querySelectorAll('input'), (input) => [input.value, input]),
+);
+const darkThemes = new Set(['dark', 'contrast']);
 function changeTheme(theme) {
-  document.documentElement.classList.toggle('dark', theme === 'dark');
-  readingTheme.value = theme;
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  root.classList.toggle('dark', darkThemes.has(theme));
+  themeChoices.get(theme).checked = true;
   localStorage.theme = theme;
 }
-readingTheme.onchange = () => changeTheme(readingTheme.value);
+changeTheme(themeChoices.has(localStorage.theme) ? localStorage.theme : 'light');
+readingTheme.onchange = (event) => changeTheme(event.target.value);
 document.querySelector('.theme').onclick = () =>
-  changeTheme(readingTheme.value === 'dark' ? 'light' : 'dark');
+  changeTheme(darkThemes.has(document.documentElement.dataset.theme) ? 'light' : 'dark');
 if (navigator.platform.startsWith('Mac')) document.querySelector('kbd').textContent = '⌘ K';
 $('hero').style.backgroundImage = 'url(' + artwork(0, '', true) + ')';
 
@@ -296,6 +305,7 @@ function setCollection(value) {
 }
 function reset() {
   $('query').value = '';
+  formatFilter = 'all';
   setCollection('all');
   draw();
 }
@@ -304,8 +314,16 @@ $('categories').onclick = (e) => {
   if (filter) {
     setCollection(filter);
     draw();
+    if (filter === 'summaries') refreshSummaryCollection();
     $('scroll').scrollTop = 0;
   }
+};
+$('formatFilters').onclick = (e) => {
+  const format = e.target.closest('button')?.dataset.format;
+  if (!format) return;
+  formatFilter = format;
+  draw();
+  $('scroll').scrollTop = 0;
 };
 $('list').onclick = $('grid').onclick = (e) => {
   localStorage.view = e.currentTarget.id;
@@ -370,7 +388,8 @@ function options(book) {
 
 function card(book) {
   const container = node('div', 'card');
-  const open = button(book.title, () => read(book), null, 'book');
+  const savedPane = savedCollections.has(collection) ? collection : null;
+  const open = button(book.title, () => read(book, undefined, savedPane), null, 'book');
   const cover = node('span', 'cover');
   const img = node('img');
   img.alt = '';
@@ -414,6 +433,19 @@ function card(book) {
   container.append(open, actions);
   return container;
 }
+async function refreshSummaryCollection() {
+  const request = ++summaryCollectionRequest;
+  try {
+    const ids = await assistant.summaryBookIds();
+    if (request !== summaryCollectionRequest) return;
+    summaryBooks = ids;
+  } catch {
+    if (request !== summaryCollectionRequest) return;
+    summaryBooks ??= new Set();
+    if (collection === 'summaries') notify('فهرست کتاب‌های دارای خلاصه خوانده نشد.');
+  }
+  if (collection === 'summaries') draw();
+}
 function draw() {
   const query = searchKey($('query').value);
   const filters = {
@@ -421,15 +453,20 @@ function draw() {
     reading: (b) => b.opened && !b.finished,
     star: (b) => b.star,
     finished: (b) => b.finished,
+    highlights: (b) => !!b.notes?.length,
+    notes: (b) => b.notes?.some((note) => note.comment),
+    summaries: (b) => summaryBooks?.has(b.id),
   };
-  const match = filters[collection] || ((b) => b.format === collection);
+  const match = filters[collection];
   const compare = {
     added: (a, b) => b.added - a.added,
     title: (a, b) => a.title.localeCompare(b.title, 'fa'),
     recent: (a, b) => b.opened - a.opened || b.added - a.added,
   };
   const subset = books
-    .filter((b) => match(b) && searchKey(b.title + ' ' + b.author).includes(query))
+    .filter((b) =>
+      match(b) && (formatFilter === 'all' || b.format === formatFilter) && searchKey(b.title + ' ' + b.author).includes(query),
+    )
     .sort(compare[$('sort').value]);
   const featured = books.filter((b) => !b.finished).sort(compare.recent)[0];
   const hero = $('hero');
@@ -452,23 +489,34 @@ function draw() {
       ? 'کتابخانهٔ من'
       : $('categories').querySelector('[data-filter].selected').textContent;
   $('count').textContent = fa(subset.length) + ' کتاب';
+  for (const button of $('formatFilters').querySelectorAll('button')) {
+    const selected = button.dataset.format === formatFilter;
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  }
   $('shelf').classList.toggle('rows', list);
   $('grid').classList.toggle('selected', !list);
   $('list').classList.toggle('selected', list);
   $('shelf').replaceChildren(...subset.map(card));
   $('empty').hidden = !!subset.length;
-  $('empty').querySelector('h3').textContent = query
-    ? 'کتابی پیدا نشد'
-    : books.length
-      ? 'هنوز کتابی در این بخش نیست'
-      : 'یک فایل PDF یا EPUB اینجا رها کنید';
+  const loadingSummaries = collection === 'summaries' && !summaryBooks;
+  $('empty').querySelector('h3').textContent = loadingSummaries
+    ? 'در حال خواندن خلاصه‌ها…'
+    : query
+      ? 'کتابی پیدا نشد'
+      : books.length
+        ? 'هنوز کتابی در این بخش نیست'
+        : 'یک فایل PDF یا EPUB اینجا رها کنید';
   const action = $('empty').querySelector('button');
+  action.hidden = loadingSummaries;
   action.textContent = books.length ? 'نمایش همهٔ کتاب‌ها' : 'انتخاب فایل';
   action.onclick = books.length ? reset : () => $('files').click();
 }
 
 const view = $('viewport');
-const reading = setupReading({ $, current: () => active, render, fa });
+let pdfScroll;
+let chapterRanges = [];
+const reading = setupReading({ $, current: () => active, continuous: () => pdfScroll, render, fa });
 const footerToggle = $('footerToggle');
 const footerControls = $('footerControls');
 function setFooterExpanded(expanded) {
@@ -480,6 +528,7 @@ function setFooterExpanded(expanded) {
   footerToggle.setAttribute('aria-label', label);
   footerToggle.setAttribute('aria-expanded', String(expanded));
   if (active) view.scrollTop = offset;
+  pdfScroll?.schedule();
 }
 setFooterExpanded(localStorage.readerFooter !== 'collapsed');
 footerToggle.onclick = () => {
@@ -495,6 +544,7 @@ const highlights = setupHighlights({
   notify,
   share: setupQuoteImage({ $ }),
   current: () => ({ source, active }),
+  continuous: () => pdfScroll,
   update: (book) => save(book).then(() => research.sync(book.id, 'highlights')),
   openPart: (part, translated) => (translated ? bilingual.switchTo('fa', part) : render(part, 0, '', true)),
   openHighlights: () => setPane('highlights'),
@@ -506,25 +556,33 @@ let positionTimer;
 function storePosition() {
   clearTimeout(positionTimer);
   if (!active || rendering) return;
-  active.offset = view.scrollTop / Math.max(1, view.scrollHeight - view.clientHeight);
+  if (pdfScroll) syncPdfPosition();
+  else active.offset = view.scrollTop / Math.max(1, view.scrollHeight - view.clientHeight);
+  if (active.format === 'PDF') active.continuousPdf = !!pdfScroll;
   save(active);
 }
 view.onscroll = () => {
+  if (!active || rendering) return;
+  if (pdfScroll) syncPdfPosition();
+  reading.refresh();
   clearTimeout(positionTimer);
   positionTimer = setTimeout(storePosition, 220);
 };
 window.addEventListener('pagehide', storePosition);
-async function read(book, hit) {
+async function read(book, hit, savedPane) {
   if (active) return;
   active = book;
   try {
     source = await openDocument(await db.get('files', book.id), book.format);
+    chapterRanges = (await source.chapters?.()) ?? [];
     book.opened = Date.now();
     $('booktitle').textContent = book.title;
     const pdf = book.format === 'PDF';
     $('summary').querySelector('span').textContent = pdf ? 'خلاصهٔ این صفحه' : 'خلاصهٔ این فصل';
     $('scope').options[1].textContent = pdf ? 'فصل یا صفحهٔ فعلی' : 'این فصل';
-    $('filterSections').placeholder = pdf ? 'شمارهٔ صفحه…' : 'پیدا کردن فصل…';
+    $('filterSections').placeholder = chapterRanges.length
+      ? 'نام فصل یا شمارهٔ صفحه…'
+      : pdf ? 'شمارهٔ صفحه…' : 'پیدا کردن فصل…';
     $('filterSections').value = '';
     drawChapters();
     $('library').hidden = true;
@@ -536,6 +594,7 @@ async function read(book, hit) {
       '',
       !!hit && hit.language !== 'fa',
     );
+    if (savedPane && active === book) setPane(savedPane);
     if (hit && active === book)
       search.reveal(hit).catch(() => notify('بخش باز شد، اما تعیین محل دقیق متن ممکن نشد.'));
   } catch {
@@ -543,19 +602,15 @@ async function read(book, hit) {
     notify('باز کردن کتاب ممکن نشد.');
   }
 }
-async function render(index, offset = 0, fragment = '', originalOnly = false) {
-  if (!source || index < 0 || index >= active.count) return;
-  const id = ++renderId;
-  rendering = true;
-  highlights.reset();
-  CSS.highlights.clear();
-  $('page').textContent = '…';
+let positionRevision = 0;
+function showPosition(index) {
+  const revision = ++positionRevision;
   const moved = active.position !== index;
   active.position = index;
   reading.begin();
   if (source.chapter) {
     source.chapter(index).then((range) => {
-      if (id !== renderId) return;
+      if (revision !== positionRevision || !active) return;
       reading.chapter(range);
       const isChapter = range.end - range.start > 1;
       $('summary').querySelector('span').textContent = isChapter ? 'خلاصهٔ این فصل' : 'خلاصهٔ این صفحه';
@@ -567,27 +622,69 @@ async function render(index, offset = 0, fragment = '', originalOnly = false) {
     if (pane === 'highlights') highlights.markChapter();
     search.partChanged();
   }
-  active.offset = offset;
   $('focusPrev').disabled = $('prev').disabled = index === 0;
   $('focusNext').disabled = index === active.count - 1;
   $('next').disabled = index === active.count - 1 && active.finished;
   $('next').firstChild.textContent = index === active.count - 1 ? 'پایان' : 'بعدی';
+}
+function syncPdfPosition() {
+  pdfScroll.schedule();
+  const index = pdfScroll.position();
+  if (index !== active.position) {
+    CSS.highlights.delete('found');
+    showPosition(index);
+  }
+  active.offset = pdfScroll.span(index) ? pdfScroll.fraction(index) : 0;
+}
+function clearPdfScroll() {
+  const previous = pdfScroll;
+  pdfScroll = null;
+  previous?.dispose();
+}
+async function render(index, offset = 0, fragment = '', originalOnly = false) {
+  if (!source || index < 0 || index >= active.count) return;
+  const id = ++renderId;
+  const legacyOffset = !!offset && !active.continuousPdf;
+  rendering = true;
+  highlights.reset();
+  CSS.highlights.clear();
+  if (!pdfScroll) $('page').textContent = '…';
+  showPosition(index);
+  active.offset = offset;
   $('page').style.setProperty('--size', size + 'px');
   try {
-    const width = Math.round(Math.min(800, view.clientWidth - 48) * zoom);
-    const translated = await bilingual.page(active, source, index, width, originalOnly);
+    const width = Math.max(1, Math.round(Math.min(800, view.clientWidth - 48) * zoom));
+    const page = $('page');
+    const pdf = active.format === 'PDF';
+    const preferred = pdf ? await bilingual.preference(active, index, originalOnly) : undefined;
     if (id !== renderId) return;
-    bilingual.show(translated);
-    const page = translated.root;
-    $('page').replaceChildren(page);
-    await Promise.allSettled([
-      document.fonts.ready,
-      ...Array.from(page.querySelectorAll('img'), (img) => img.decode()),
-    ]);
+    const displayed = preferred?.language === 'source'
+      ? preferred
+      : await bilingual.page(active, source, index, width, originalOnly, preferred);
     if (id !== renderId) return;
-    decorateImages(page);
-    highlights.paint();
-    view.scrollTop = offset * (view.scrollHeight - view.clientHeight);
+    bilingual.show(displayed);
+    if (pdf && displayed.language === 'source') {
+      pdfScroll ??= createPdfScroll({
+        source, view, page,
+        onPagesChanged: () => {
+          if (pdfScroll) highlights.paint();
+        },
+      });
+      await pdfScroll.go(index, offset, width, legacyOffset, displayed.root);
+      if (id !== renderId) return;
+      highlights.paint();
+    } else {
+      clearPdfScroll();
+      page.replaceChildren(displayed.root);
+      await Promise.allSettled([
+        document.fonts.ready,
+        ...Array.from(page.querySelectorAll('img'), (img) => img.decode()),
+      ]);
+      if (id !== renderId) return;
+      decorateImages(page);
+      highlights.paint();
+      view.scrollTop = offset * (view.scrollHeight - view.clientHeight);
+    }
     view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
     if (fragment)
       [...page.querySelectorAll('[data-anchor]')]
@@ -597,34 +694,41 @@ async function render(index, offset = 0, fragment = '', originalOnly = false) {
     if (!$('sidebar').contains(document.activeElement) && !$('readingOptions').matches(':popover-open'))
       view.focus({ preventScroll: true });
   } catch {
-    if (id === renderId) $('page').textContent = 'نمایش این بخش ممکن نشد.';
+    if (id === renderId) {
+      clearPdfScroll();
+      $('page').textContent = 'نمایش این بخش ممکن نشد.';
+    }
   } finally {
     if (id === renderId) {
       rendering = false;
-      reading.refresh();
       storePosition();
+      reading.refresh();
     }
   }
 }
 $('back').onclick = () => {
   storePosition();
   ++renderId;
+  ++positionRevision;
   clearTimeout(focusTimer);
   $('reader').classList.remove('focus', 'awake');
   if ($('readingOptions').matches(':popover-open')) $('readingOptions').hidePopover();
   highlights.reset();
   search.reset();
   setPane(null, false);
+  chapterRanges = [];
   $('chapters').replaceChildren();
   $('highlightsPane').replaceChildren();
   $('notesPane').replaceChildren();
   $('summariesPane').replaceChildren();
+  clearPdfScroll();
   source.dispose();
   source = active = null;
   $('page').replaceChildren();
   $('reader').hidden = true;
   $('library').hidden = false;
   draw();
+  if (collection === 'summaries') refreshSummaryCollection();
 };
 $('page').onclick = (e) => {
   const link = e.target.closest('[data-target]');
@@ -646,6 +750,8 @@ const search = setupSearch({
   db,
   hasIndex: (id) => research.hasIndex(id),
   current: () => ({ source, active }),
+  displayed: () => pdfScroll ? pdfScroll.rendered.get(active.position) : $('page'),
+  minScrollTop: () => pdfScroll?.top(active.position) ?? 0,
   render: (index, language) => {
     if (language === 'fa') active.language = 'fa';
     return render(index, 0, '', language !== 'fa');
@@ -656,9 +762,17 @@ const search = setupSearch({
 function updateChapter() {
   const list = $('chapters');
   const current = list.querySelector('.selected');
+  const index = active.position;
+  const chapter = chapterRanges.findLast((range) => range.start <= index);
+  const rowAt = (part) => list.querySelector('[data-part="' + part + '"]');
+  let target = rowAt(index);
+  if (!target && chapter) {
+    const row = rowAt(chapter.start);
+    if (row && index < Number(row.dataset.end)) target = row;
+  }
+  if (target === current) return;
   current?.classList.remove('selected');
   current?.removeAttribute('aria-current');
-  const target = list.querySelector('[data-part="' + active.position + '"]');
   if (!target) return;
   target.classList.add('selected');
   target.setAttribute('aria-current', 'location');
@@ -681,7 +795,10 @@ async function refreshChapterStatus() {
       progress.filter(({ total, done }) => total > 0 && done === total).map(({ part }) => part),
     );
     for (const badge of $('chapters').querySelectorAll('.chapter-translation')) {
-      badge.hidden = !complete.has(Number(badge.parentElement.dataset.part));
+      const { part, end } = badge.parentElement.dataset;
+      let next = Number(part);
+      while (next < Number(end) && complete.has(next)) next++;
+      badge.hidden = next < Number(end);
     }
   } catch {
     // Translation status is optional. The table of contents still works.
@@ -690,17 +807,35 @@ async function refreshChapterStatus() {
 function drawChapters() {
   const rows = document.createDocumentFragment();
   const term = searchKey($('filterSections').value);
-  source.labels.forEach((label, i) => {
-    if (term && !searchKey(label + ' ' + (i + 1)).includes(term)) return;
-    const row = button(label, () => render(i));
-    row.dataset.part = i;
+  const outlined = chapterRanges.length > 0;
+  const pageNumber = outlined && /^\d+$/.test(term) ? Number(term) : null;
+  function addRow({ start, end, label }, showPage) {
+    const row = button(label, () => render(start));
+    row.dataset.part = start;
+    row.dataset.end = end;
     const title = node('span', '', label);
     title.dir = 'auto';
     const badge = node('small', 'chapter-translation', 'ترجمهٔ کامل');
     badge.hidden = true;
-    row.replaceChildren(title, badge);
+    const caption = node('span', 'chapter-caption');
+    caption.append(title);
+    if (showPage) caption.append(node('small', '', source.labels[start]));
+    row.replaceChildren(caption, badge);
     rows.append(row);
-  });
+  }
+  if (pageNumber !== null) {
+    const start = pageNumber - 1;
+    if (source.labels[start]) addRow({ start, end: start + 1, label: source.labels[start] });
+  } else if (outlined) {
+    for (const range of chapterRanges) {
+      if (!term || searchKey(range.label).includes(term)) addRow(range, true);
+    }
+  } else {
+    source.labels.forEach((label, start) => {
+      if (!term || searchKey(label + ' ' + (start + 1)).includes(term))
+        addRow({ start, end: start + 1, label });
+    });
+  }
   if (!rows.childNodes.length)
     rows.append(
       node('p', 'hint', term ? 'موردی پیدا نشد.' : 'فهرست این کتاب خالی است.'),
@@ -758,7 +893,7 @@ function resizeSidebar(width) {
   refreshSidebarGrip();
 }
 function resizeReadingView(offset) {
-  if (active.format === 'PDF') render(active.position, offset);
+  if (active.format === 'PDF') render(active.position, offset, '', !!pdfScroll);
   else view.scrollTop = offset * (view.scrollHeight - view.clientHeight);
 }
 function commitSidebarWidth(previousWidth, offset) {
@@ -871,7 +1006,7 @@ function toggleFocus() {
   if (on) wakeControls();
   else reader.classList.remove('awake');
   view.focus({ preventScroll: true });
-  if (active.format === 'PDF' && oldWidth !== view.clientWidth) render(active.position, active.offset);
+  if (active.format === 'PDF' && (pdfScroll || oldWidth !== view.clientWidth)) resizeReadingView(active.offset);
   else view.scrollTop = active.offset * (view.scrollHeight - view.clientHeight);
 }
 reader.addEventListener('pointermove', wakeControls);
@@ -896,7 +1031,7 @@ $('smaller').onclick = $('larger').onclick = (e) => {
   const step = e.currentTarget.id === 'larger' ? 1 : -1;
   if (zooming()) {
     localStorage.zoom = zoom = Math.max(0.5, Math.min(3, zoom + step * 0.15));
-    render(active.position, active.offset);
+    resizeReadingView(active.offset);
   } else {
     localStorage.size = size = Math.max(14, Math.min(40, size + step * 2));
     $('page').style.setProperty('--size', size + 'px');
@@ -909,11 +1044,11 @@ window.onresize = () => {
   if (pane && sidebar.offsetWidth) refreshSidebarGrip();
   clearTimeout(resizing);
   resizing = setTimeout(() => {
-    if (active?.format === 'PDF' && source) render(active.position, active.offset);
+    if (active?.format === 'PDF' && source) resizeReadingView(active.offset);
   }, 200);
 };
-function textRange(start, end) {
-  const walker = document.createTreeWalker($('page'), NodeFilter.SHOW_TEXT);
+function textRange(root, start, end) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const range = new Range();
   let at = 0;
   while (walker.nextNode()) {

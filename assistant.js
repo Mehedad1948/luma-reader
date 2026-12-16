@@ -76,6 +76,18 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
         (b.record.updated || 0) - (a.record.updated || 0),
     );
   }
+  async function summaryBookIds() {
+    const [keys, mcpBooks] = await Promise.all([
+      db.getAllKeys('drafts'),
+      call(api.index({ action: 'summaryBookIds' })).catch(() => []),
+    ]);
+    const ids = new Set(mcpBooks);
+    for (const key of keys) {
+      const [id, , kind] = key.split(':');
+      if (kind === 'summary') ids.add(id);
+    }
+    return ids;
+  }
   async function listSummaries() {
     const pane = $('summariesPane');
     const { active, source } = current();
@@ -214,9 +226,15 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
         task === 'summary' && summaryMode === 'mcp' && summaryRange === range,
     };
   }
+  function resetMcpStatus() {
+    $('mcpSummaryAccess').textContent = 'در حال بررسی دسترسی کتاب…';
+    $('mcpSummaryStatus').textContent = '';
+    $('copyMcpSummary').disabled = true;
+  }
   async function watchMcp() {
     clearTimeout(summaryPoll);
     const { active, range, valid } = mcpContext();
+    const access = $('mcpSummaryAccess');
     const status = $('mcpSummaryStatus');
     const button = $('copyMcpSummary');
     if (!valid() || preparingMcp) return;
@@ -232,14 +250,18 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
       }
       if (!valid()) return;
       button.disabled = !state.enabled || !state.shared || preparingMcp;
-      status.textContent = !state.enabled ? 'دسترسی MCP را در مدیریت منابع روشن کنید.' :
-        !state.shared ? 'دسترسی این کتاب به MCP در مدیریت منابع فعال نیست.' :
+      const accessText = state.shared ? 'دسترسی این کتاب به MCP مجاز است.' : 'دسترسی این کتاب به MCP فعال نیست.';
+      if (access.textContent !== accessText) access.textContent = accessText;
+      const statusText = !state.enabled ? 'اتصال MCP در تنظیمات خاموش است.' :
+        !state.shared ? '' :
         state.pending ? 'در انتظار خلاصه از ایجنت…' :
         savedText ? 'خلاصه در کتاب ذخیره شده است.' : 'پرامپت را به ایجنت متصل به لوما بدهید.';
+      if (status.textContent !== statusText) status.textContent = statusText;
     } catch {
       if (valid()) {
         button.disabled = true;
-        status.textContent = 'وضعیت درخواست خوانده نشد.';
+        access.textContent = 'وضعیت دسترسی کتاب خوانده نشد.';
+        status.textContent = '';
       }
     } finally {
       if (valid() && !preparingMcp) summaryPoll = setTimeout(watchMcp, 2500);
@@ -250,7 +272,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     clearTimeout(summaryPoll);
     summaryMode = mode;
     $('answer').value = savedText = '';
-    $('mcpSummaryStatus').textContent = '';
+    resetMcpStatus();
     options(false);
     display();
     await reloadDraft(true);
@@ -464,8 +486,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     pendingMcpRefresh = false;
     summaryMode = entry?.engine === 'MCP' ? 'mcp' : 'ai';
     fullscreen(false);
-    $('mcpSummaryStatus').textContent = '';
-    $('copyMcpSummary').disabled = true;
+    resetMcpStatus();
     summaryReady = false;
     retrySummaryLoad = undefined;
     savedFocus = $('summaryFocus').value = '';
@@ -756,7 +777,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
       $('generate').textContent = partial ? 'ادامه' : $('answer').value ? 'تولید دوباره' : 'خلاصه‌سازی';
     }
   };
-  return { listSummaries, summaries, prepare, clearKey, resume };
+  return { listSummaries, summaries, summaryBookIds, prepare, clearKey, resume };
 }
 
 function splitText(text, limit) {

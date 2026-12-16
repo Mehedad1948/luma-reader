@@ -75,12 +75,12 @@ function indexPage(page) {
 }
 
 export function setupHighlights({
-  $, current, node, button, panel, notify, share, update, openPart, openHighlights, openNotes,
+  $, current, continuous, node, button, panel, notify, share, update, openPart, openHighlights, openNotes,
 }) {
   const page = $('page'),
     view = $('viewport'),
     bar = $('selectionBar');
-  let index,
+  let indices = new WeakMap(),
     focusNote,
     draft,
     hideTimer,
@@ -99,24 +99,29 @@ export function setupHighlights({
   }
   function reset() {
     hide();
-    index = null;
+    indices = new WeakMap();
     byElement.clear();
     painted.clear();
     byNote.clear();
     cancelAnimationFrame(frame);
     for (const color in colors) CSS.highlights.delete(color);
   }
+  function indexFor(root) {
+    if (!indices.has(root)) indices.set(root, indexPage(root));
+    return indices.get(root);
+  }
   function paint() {
     const { active } = current();
+    const pdf = continuous();
     byElement.clear();
     painted.clear();
     byNote.clear();
     const groups = new Map();
     for (const color in colors) CSS.highlights.delete(color);
     for (const note of active.notes || []) {
-      if (note.part !== active.position) continue;
-      index ??= indexPage(page);
-      const ranges = (note.parts || [note]).flatMap(index.resolve);
+      const root = pdf ? pdf.rendered.get(note.part) : note.part === active.position && page;
+      if (!root) continue;
+      const ranges = (note.parts || [note]).flatMap(indexFor(root).resolve);
       byNote.set(note, ranges);
       const key = colorOf(note);
       if (!ranges.length) continue;
@@ -137,13 +142,18 @@ export function setupHighlights({
     if (!active || sel.isCollapsed || !sel.rangeCount || !page.querySelector('article,.pdf')) return;
     const range = sel.getRangeAt(0);
     if (!page.contains(range.commonAncestorContainer)) return;
-    index ??= indexPage(page);
-    const parts = index.selected(range);
+    const pdf = continuous();
+    const ancestor = range.commonAncestorContainer;
+    const slot = (ancestor instanceof Element ? ancestor : ancestor.parentElement).closest('[data-pdf-page]');
+    const part = pdf ? Number(slot?.dataset.pdfPage) : active.position;
+    const root = pdf ? pdf.rendered.get(part) : page;
+    if (!root?.contains(ancestor)) return;
+    const parts = indexFor(root).selected(range);
     if (!parts.length) return;
-    const text = page.querySelector('.translated-page')
+    const text = root.querySelector('.translated-page')
       ? parts.map((p) => p.text).join('\n')
       : sel.toString();
-    return { part: active.position, parts, text };
+    return { part, parts, text };
   }
   function saveChange() {
     hide();
@@ -258,7 +268,8 @@ export function setupHighlights({
     if (current().active !== active || active.position !== note.part) return;
     const range = byNote.get(note)?.find((item) => item.getClientRects().length);
     if (!range) return notify('محل متن انتخاب‌شده پیدا نشد.');
-    view.scrollTop += range.getBoundingClientRect().top - view.getBoundingClientRect().top - 85;
+    const target = view.scrollTop + range.getBoundingClientRect().top - view.getBoundingClientRect().top - 85;
+    view.scrollTop = Math.max(continuous()?.top(note.part) ?? 0, target);
   }
   function markChapter(reveal = false) {
     const position = current().active.position;

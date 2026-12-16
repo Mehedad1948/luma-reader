@@ -88,6 +88,17 @@ app.once('browser-window-created', (_, win) => {
       await delay(2100);
       await snap('shelf');
       await until("document.querySelectorAll('.card').length===4");
+      await exec(`window.pickFormat=format=>el('formatFilters').querySelector('[data-format="'+format+'"]').click();
+        pickFormat('PDF')`);
+      assert(await exec("!el('hero').hidden && el('shelf').querySelectorAll('.book').length===1"));
+      await exec("el('query').value='کاج';el('query').dispatchEvent(new Event('input'))");
+      assert.equal(await exec("el('shelf').querySelectorAll('.book').length"), 0);
+      await exec("pickFormat('EPUB')");
+      assert(await exec("el('shelf').querySelector('.book')?.title.includes('کاج') && el('formatFilters').querySelector('[aria-pressed=true]').dataset.format==='EPUB'"));
+      await exec("pickFormat('all')");
+      assert(await exec("el('query').value==='کاج' && el('shelf').querySelectorAll('.book').length===1"));
+      await exec("el('query').value='';el('query').dispatchEvent(new Event('input'))");
+      assert(await exec("!el('hero').hidden && el('shelf').querySelectorAll('.book').length===4 && el('formatFilters').querySelector('[aria-pressed=true]').dataset.format==='all'"));
       console.log(await exec("el('shelf').innerText"));
       await exec("document.querySelector('.card .more').click()");
       assert(await exec("el('panel').open && el('inside').children.length===3 && [...el('inside').children].every(button=>button.matches('button') && button.querySelector('svg'))"));
@@ -147,6 +158,22 @@ app.once('browser-window-created', (_, win) => {
       })()`);
       assert.equal(await exec('window.savedNote.text'), selectedText);
       assert(await exec("!el('notesPane').hidden && el('notesPane').textContent.includes('یادداشت آزمایشی')"));
+      await exec("el('back').click(); document.querySelector('[data-filter=highlights]').click()");
+      assert.equal(await exec("el('shelf').querySelectorAll('.book').length"), 1);
+      await exec("el('shelf').querySelector('.book').click()");
+      await until("!el('highlightsPane').hidden && !!el('highlightsPane').querySelector('.highlight-row')");
+      await exec("el('back').click(); document.querySelector('[data-filter=notes]').click()");
+      assert.equal(await exec("el('shelf').querySelectorAll('.book').length"), 1);
+      await exec("pickFormat('PDF')");
+      assert.equal(await exec("el('shelf').querySelectorAll('.book').length"), 0);
+      await exec("pickFormat('all')");
+      assert.equal(await exec("el('shelf').querySelectorAll('.book').length"), 1);
+      await snap('library-notes');
+      await exec("el('shelf').querySelector('.book').click()");
+      await until("!el('notesPane').hidden && el('notesPane').textContent.includes('یادداشت آزمایشی')");
+      await exec("el('back').click(); document.querySelector('[data-filter=all]').click(); [...el('shelf').querySelectorAll('.book')].find(b=>b.title.includes('کاج')).click()");
+      await until("el('reader').hidden === false && !!el('page').querySelector('article')");
+      await exec("el('toc').click(); el('notesTab').click()");
       assert(await exec("el('sidebar').getBoundingClientRect().left >= el('viewport').getBoundingClientRect().right"));
       const sidebarWidth = await exec("el('sidebar').offsetWidth");
       const dragSidebar = async (delta) => {
@@ -189,15 +216,19 @@ app.once('browser-window-created', (_, win) => {
       await exec("el('hideSidebar').click(); hoverInk('notes'); el('selectionBar').querySelector('.eraseNote').click()");
       console.log('Reader notes can be saved, revisited, edited, and removed independently of their highlight.');
       await exec("el('readingButton').click()");
-      for (const width of [20, 100, 50]) {
+      for (const width of [240, 1600, 600]) {
         await exec(`el('columnWidth').value=${width};el('columnWidth').dispatchEvent(new Event('input'))`);
         assert(
           await exec(
-            `Math.abs(document.querySelector('#page article').getBoundingClientRect().width - el('page').clientWidth * ${width} / 100) < 1`,
+            `Math.abs(document.querySelector('#page article').getBoundingClientRect().width - Math.min(${width}, el('page').clientWidth - 40)) < 1`,
           ),
         );
-        assert.equal(await exec("el('widthValue').textContent"), width.toLocaleString('fa') + '٪');
+        assert.equal(await exec("el('widthValue').textContent"), width.toLocaleString('fa') + ' پیکسل');
       }
+      await exec("el('toc').click()");
+      assert.equal(await exec("document.querySelector('#page article').getBoundingClientRect().width"), 600);
+      assert.equal(await exec('localStorage.columnWidthPx'), '600');
+      await exec("el('hideSidebar').click()");
       await exec("el('larger').click()");
       assert.equal(
         await exec("getComputedStyle(document.querySelector('#page article')).fontSize"),
@@ -206,7 +237,7 @@ app.once('browser-window-created', (_, win) => {
       await snap('column');
       await exec("el('smaller').click()");
       await exec("el('widthDefault').click();el('readingOptions').hidePopover();el('toast').hidePopover()");
-      assert.equal(await exec('localStorage.columnWidthPercent'), '75');
+      assert.equal(await exec('localStorage.columnWidthPx'), '780');
       await exec("el('toc').click(); el('focusMode').click()");
       assert(
         await exec(
@@ -283,18 +314,19 @@ app.once('browser-window-created', (_, win) => {
       await exec("document.querySelector('p .tr-action').click()");
       await until("!!document.querySelector('p .tr-original:not([hidden])')");
       await snap('translated');
-      await exec("el('readingButton').click(); el('readingTheme').value='dark'; el('readingTheme').dispatchEvent(new Event('change')); el('readingOptions').hidePopover()");
+      await exec("el('readingButton').click(); el('readingTheme').querySelector('[value=sepia]').click()");
+      assert(await exec("document.documentElement.dataset.theme==='sepia' && localStorage.theme==='sepia'"));
+      await exec("el('readingTheme').querySelector('[value=dark]').click(); el('readingOptions').hidePopover()");
       assert(await exec("document.documentElement.classList.contains('dark') && localStorage.theme==='dark'"));
       await snap('reader-dim');
-      await exec("el('readingTheme').value='light'; el('readingTheme').dispatchEvent(new Event('change'))");
+      await exec("el('readingTheme').querySelector('[value=light]').click()");
       await exec("selectPiece('#page p .tr-line',8)");
       await until("!el('selectionBar').hidden");
       await exec("ink('sky')");
       await exec("el('languageMode').value='both';el('languageMode').dispatchEvent(new Event('change'))");
       await until(
-        "CSS.highlights.get('sky')?.size===1 && !!document.querySelector('p .tr-original:not([hidden])')",
+        "CSS.highlights.get('sky')?.size===1 && CSS.highlights.has('notes') && !!document.querySelector('p .tr-original:not([hidden])')",
       );
-      assert(await exec("CSS.highlights.has('notes')"));
       await exec("el('languageMode').value='fa';el('languageMode').dispatchEvent(new Event('change'))");
       await until(
         "CSS.highlights.get('sky')?.size===1 && !!document.querySelector('p .tr-original[hidden]')",
@@ -377,9 +409,12 @@ app.once('browser-window-created', (_, win) => {
       );
       await until("CSS.highlights.get('notes')?.size===1");
       await exec(
-        "el('back').click();document.querySelector('[data-filter=PDF]').click();document.querySelector('.book').click()",
+        "el('back').click();pickFormat('PDF');document.querySelector('.book').click()",
       );
       await until("!!document.querySelector('.pdf canvas')");
+      await exec(`window.pdfPage = part => document.querySelector('[data-pdf-page="' + part + '"]');
+        window.currentPdf = () => pdfPage(el('chapters').querySelector('[aria-current]')?.dataset.part);
+        true;`);
       await snap('pdf');
       await exec("selectPiece('.textLayer span')");
       await until("!el('selectionBar').hidden");
@@ -412,8 +447,17 @@ app.once('browser-window-created', (_, win) => {
         "el('summaryContent').querySelector('strong')?.textContent.includes('قدیمی') && el('answer').hidden",
       );
       assert.equal(calls, 3);
-      await exec("el('assistant').close();el('next').click()");
-      await until("document.querySelector('.textLayer')?.textContent.includes('moving')");
+      await exec(`el('assistant').close();el('toc').click()`);
+      await until("pdfPage(1)?.querySelector('canvas')");
+      await exec("window.firstPdfCanvas=pdfPage(0).querySelector('canvas');el('viewport').scrollTop=pdfPage(1).offsetTop+5");
+      await until("currentPdf() === pdfPage(1) && currentPdf()?.textContent.includes('moving')");
+      assert(await exec("pdfPage(0).querySelector('canvas')===window.firstPdfCanvas && el('where').title.includes('۲ از ۳')"));
+      await exec("el('back').click();document.querySelector('.book').click()");
+      await until("currentPdf() === pdfPage(1) && currentPdf()?.textContent.includes('moving')");
+      await exec(`el('toc').click();el('chapters').querySelector('[data-part="0"]').click()`);
+      await until("currentPdf() === pdfPage(0) && el('viewport').scrollTop===0");
+      await exec("el('next').click()");
+      await until("currentPdf() === pdfPage(1) && pdfPage(1) && Math.abs(el('viewport').scrollTop-pdfPage(1).offsetTop)<=1");
       await exec(
         "el('searchBook').click();let q=el('bookQuery');q.value='observatory';q.dispatchEvent(new Event('input'))",
       );
@@ -422,7 +466,7 @@ app.once('browser-window-created', (_, win) => {
       await exec("el('scope').value='book';el('scope').dispatchEvent(new Event('change'))");
       await until("!!el('matches').querySelector('.result')");
       await exec("document.querySelector('.result').click()");
-      await until("document.querySelector('.textLayer')?.textContent.includes('observatory')");
+      await until("currentPdf()?.textContent.includes('observatory') && CSS.highlights.get('found')?.size");
       await exec(
         "el('semantic').click();el('bookQuery').value='چرا سطح آب دریا با حرکت ماه تغییر می‌کند؟';el('lookup').requestSubmit()",
       );
@@ -441,13 +485,26 @@ app.once('browser-window-created', (_, win) => {
       console.log('Semantic warm ms', Date.now() - warm);
       await exec("el('matches').firstChild.click()");
       await until(
-        "document.querySelector('.textLayer')?.textContent.includes('moving') && CSS.highlights.get('found')?.size",
+        "currentPdf()?.textContent.includes('moving') && CSS.highlights.get('found')?.size",
       );
-      await exec("el('back').click();document.querySelector('[data-filter=all]').click()");
+      await exec("el('back').click();pickFormat('all')");
       const original = process.argv.find((arg) => arg.endsWith('.epub'));
-      const { PDFDocument } = require('pdf-lib');
+      const { PDFDocument, PDFName, PDFString } = require('pdf-lib');
       const fixture = await PDFDocument.create();
-      fixture.addPage().drawText('A new PDF');
+      for (let i = 0; i < 12; i++) {
+        fixture.addPage(i % 2 ? [800, 400] : [400, 800]).drawText(i === 0 ? 'A new PDF' : `Page ${i + 1}`);
+      }
+      const outline = fixture.context.nextRef();
+      const first = fixture.context.nextRef();
+      const second = fixture.context.nextRef();
+      fixture.context.assign(outline, fixture.context.obj({ Type: 'Outlines', First: first, Last: second, Count: 2 }));
+      fixture.context.assign(first, fixture.context.obj({
+        Title: PDFString.of('First chapter'), Parent: outline, Next: second, Dest: [fixture.getPage(2).ref, 'Fit'],
+      }));
+      fixture.context.assign(second, fixture.context.obj({
+        Title: PDFString.of('Second chapter'), Parent: outline, Prev: first, Dest: [fixture.getPage(7).ref, 'Fit'],
+      }));
+      fixture.catalog.set(PDFName.of('Outlines'), outline);
       fixture.setTitle('Fresh Import');
       const pdf = path.join(profile, 'new.pdf');
       fs.writeFileSync(pdf, await fixture.save());
@@ -468,6 +525,19 @@ app.once('browser-window-created', (_, win) => {
       console.log(await exec("el('toast').textContent"));
       await exec("[...document.querySelectorAll('.book')].find(b=>b.title==='Fresh Import').click()");
       await until("document.querySelector('.textLayer')?.textContent.includes('A new PDF')");
+      await exec(`el('toc').click();window.filterContents=term=>{
+        el('filterSections').value=term;el('filterSections').dispatchEvent(new Event('input'));
+      };true`);
+      assert.deepEqual(await exec("[...el('chapters').querySelectorAll('button')].map(row=>[row.dataset.part,row.dataset.end])"), [['0','2'],['2','7'],['7','12']]);
+      await exec("filterContents('second');el('chapters').querySelector('button').click()");
+      await until("pdfPage(7)?.textContent.includes('Page 8') && el('chapters').querySelector('[aria-current]')?.dataset.part==='7'");
+      await exec("filterContents('');el('viewport').scrollTop=pdfPage(8).offsetTop+5");
+      await until("el('where').title.includes('۹ از ۱۲') && el('chapters').querySelector('[aria-current]')?.dataset.part==='7'");
+      await exec("filterContents('۱۲');el('chapters').querySelector('button').click()");
+      await until("pdfPage(11)?.textContent.includes('Page 12') && el('viewport').scrollTop >= pdfPage(11).offsetTop-1");
+      assert(await exec("!pdfPage(0).querySelector('canvas') && pdfPage(11).offsetHeight < pdfPage(10).offsetHeight"));
+      await exec("filterContents('')");
+      assert.equal(await exec("el('chapters').querySelector('[aria-current]')?.dataset.part"), '7');
       await exec("el('back').click()");
       if (original) {
         await exec("document.querySelector('.book').click()");
@@ -716,7 +786,7 @@ app.once('browser-window-created', (_, win) => {
       await until("el('excerpts').firstChild?.querySelector('strong').textContent.includes('Tidal')");
       await exec("el('excerpts').querySelector('button').click()");
       await until(
-        "document.querySelector('.textLayer')?.textContent.includes('moving') && !!CSS.highlights.get('found')?.size",
+        "[...(CSS.highlights.get('found') || [])].some(range => range.startContainer.parentElement.closest('.textLayer')?.textContent.includes('moving'))",
       );
       console.log(
         'Research, persistence, multi-book retrieval, grounded Q&A, MCP stdio, grants and revocation passed.',
@@ -775,7 +845,10 @@ app.once('browser-window-created', (_, win) => {
       await exec("el('summary').click()");
       await until("el('assistant').open && !el('summaryMCP').disabled");
       await exec("el('summaryFullscreen').click(); el('summaryMCP').click()");
-      await until("!el('copyMcpSummary').disabled && !el('mcpSummary').hidden");
+      await until("el('copyMcpSummary').disabled && el('mcpSummaryAccess').textContent.includes('فعال نیست')");
+      await snap('mcp-summary-access');
+      await exec(`window.luma.index({action:'grant',id:${JSON.stringify(bookId)},key:'shared',value:true})`);
+      await until("!el('copyMcpSummary').disabled && el('mcpSummaryAccess').textContent.includes('مجاز است')");
       assert(await exec("el('summaryFullscreen').getAttribute('aria-pressed') === 'true' && Math.abs(el('assistant').getBoundingClientRect().width - innerWidth) < 2"));
       let copiedSummaryPrompt;
       clipboard.writeText = async (text) => { copiedSummaryPrompt = text; };
@@ -802,6 +875,10 @@ app.once('browser-window-created', (_, win) => {
         assert(await exec("getComputedStyle(el('summaryContent')).fontSize === getComputedStyle(document.querySelector('#page article')).fontSize"));
         await exec("el('openSummaries').click()");
         await until("[...el('summariesPane').querySelectorAll('button')].some(b=>b.textContent.includes('MCP'))");
+        await exec("el('back').click(); document.querySelector('[data-filter=summaries]').click()");
+        await until("!!el('shelf').querySelector('.book[title=\"جایی میان کاج‌ها\"]')");
+        await exec("el('shelf').querySelector('.book[title=\"جایی میان کاج‌ها\"]').click()");
+        await until("!el('summariesPane').hidden && [...el('summariesPane').querySelectorAll('button')].some(b=>b.textContent.includes('MCP'))");
       } finally {
         await summaryClient.close();
       }

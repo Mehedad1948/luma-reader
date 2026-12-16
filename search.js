@@ -1,6 +1,6 @@
 import { normalize, passages, similarity } from './passages.js';
 import { prepareTranslationVectors, searchIndex } from './search-translation-client.js';
-export function setupSearch({ $, db, hasIndex, current, render, textRange, fa }) {
+export function setupSearch({ $, db, hasIndex, current, displayed, minScrollTop, render, textRange, fa }) {
   const input = $('bookQuery'),
     results = $('matches'),
     status = $('searchStatus'),
@@ -60,8 +60,10 @@ export function setupSearch({ $, db, hasIndex, current, render, textRange, fa })
     CSS.highlights.delete('found');
     const { active } = current();
     if (!selected || active?.position !== selected.part) return;
+    const root = displayed();
+    if (!root) return;
     if (selected.unitId) {
-      const line = $('page').querySelector(
+      const line = root.querySelector(
         '.tr-line[data-unit="' + CSS.escape(selected.unitId) + '"]:not(.untranslated)',
       );
       if (!line) return;
@@ -76,10 +78,9 @@ export function setupSearch({ $, db, hasIndex, current, render, textRange, fa })
       line.scrollIntoView({ block: 'center' });
       return;
     }
-    const displayed = $('page').textContent;
     const offsets = [];
     // PDF.js can insert different word breaks in its selectable text layer.
-    const normalized = normalize(displayed, offsets);
+    const normalized = normalize(root.textContent, offsets);
     const compact = [];
     let key = '';
     for (let i = 0; i < normalized.length; i++) {
@@ -91,11 +92,12 @@ export function setupSearch({ $, db, hasIndex, current, render, textRange, fa })
     const needle = normalize(selected.text).replaceAll(' ', '');
     const pos = key.indexOf(needle, selected.start);
     if (pos < 0 || !needle) return;
-    const range = textRange(compact[pos], compact[pos + needle.length - 1] + 1);
+    const range = textRange(root, compact[pos], compact[pos + needle.length - 1] + 1);
     if (!range) return;
     CSS.highlights.set('found', new Highlight(range));
     const view = $('viewport');
-    view.scrollTop += range.getBoundingClientRect().top - view.getBoundingClientRect().top - 80;
+    const target = view.scrollTop + range.getBoundingClientRect().top - view.getBoundingClientRect().top - 80;
+    view.scrollTop = Math.max(minScrollTop(), target);
   }
   function show(hits) {
     const list = document.createDocumentFragment();
