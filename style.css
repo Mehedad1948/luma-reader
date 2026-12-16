@@ -2172,11 +2172,13 @@ footer :is(#prev, #next):is(:hover, :focus-visible) {
   opacity: 0.4;
 }
 .highlight-row {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 2px;
   margin-block-end: 6px;
   border-inline-start: 3px solid var(--ink);
+  border-radius: 8px 0 0 8px;
 }
 .highlight-row:is(:hover, :has(:focus-visible)) {
   background: color-mix(in srgb, var(--tint) 42%, var(--card));
@@ -2190,6 +2192,7 @@ footer :is(#prev, #next):is(:hover, :focus-visible) {
 .highlight-jump {
   display: grid;
   flex: 1;
+  min-width: 0;
   justify-content: stretch;
   gap: 3px;
   padding: 7px 8px;
@@ -2209,8 +2212,32 @@ footer :is(#prev, #next):is(:hover, :focus-visible) {
   color: var(--muted);
 }
 .highlight-row > button:not(.highlight-jump) {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  width: 30px;
   min-height: 34px;
   padding-inline: 5px;
+  background: color-mix(in srgb, var(--tint) 42%, var(--card));
+  opacity: 0;
+  pointer-events: none;
+}
+.highlight-row > button:nth-last-child(2) {
+  left: 30px;
+}
+.highlight-row > button:last-child {
+  left: 0;
+  border-radius: 8px 0 0 0;
+}
+.highlight-row:is(:hover, :focus-within) > button:not(.highlight-jump) {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .highlight-row > button:not(.highlight-jump) {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 .highlight-row svg {
   width: 15px;

@@ -5,46 +5,44 @@ import { setupHighlights } from './highlights.js';
 import { setupReading } from './reading.js';
 import { setupBilingual } from './bilingual.js';
 import { setupResearch } from './research.js';
+import { createElement } from './icons.js';
 import { openDB } from 'idb';
-import {
-  createIcons,
-  Eye,
-  EyeOff,
-  ExternalLink,
-  RefreshCw,
-  ScanText,
-  SlidersHorizontal,
-  Maximize,
-  Minimize,
-  Cable,
-  Pencil,
-  Languages,
-  createElement,
-  Library,
-  BookOpen,
-  Heart,
-  CircleCheck,
-  Book,
-  FileText,
-  Sparkles,
-  Moon,
-  Search,
-  Plus,
-  LayoutGrid,
-  List,
-  ArrowRight,
-  Minus,
-  ChevronLeft,
-  ChevronRight,
-  ChevronDown,
-  X,
-  Settings,
-  Copy,
-  Download,
-  Ellipsis,
-  Trash2,
-  Highlighter,
-} from 'lucide';
+import { createIcons } from '@solar-icons/js';
+import { EyeLinearIcon as Eye } from '@solar-icons/js/linear/eye';
+import { EyeOffLinearIcon as EyeOff } from '@solar-icons/js/linear/eye-off';
+import { ExportLinearIcon as ExternalLink } from '@solar-icons/js/linear/export';
+import { RefreshLinearIcon as RefreshCw } from '@solar-icons/js/linear/refresh';
+import { ScannerLinearIcon as ScanText } from '@solar-icons/js/linear/scanner';
+import { SliderMinimalisticHorizontalLinearIcon as SlidersHorizontal } from '@solar-icons/js/linear/slider-minimalistic-horizontal';
+import { MaximizeLinearIcon as Maximize } from '@solar-icons/js/linear/maximize';
+import { MinimizeLinearIcon as Minimize } from '@solar-icons/js/linear/minimize';
+import { PlugLinearIcon as Cable } from '@solar-icons/js/linear/plug';
+import { PenLinearIcon as Pencil } from '@solar-icons/js/linear/pen';
+import { TranslationLinearIcon as Languages } from '@solar-icons/js/linear/translation';
+import { LibraryLinearIcon as Library } from '@solar-icons/js/linear/library';
+import { Book2LinearIcon as BookOpen } from '@solar-icons/js/linear/book-2';
+import { HeartLinearIcon as Heart } from '@solar-icons/js/linear/heart';
+import { CheckCircleLinearIcon as CircleCheck } from '@solar-icons/js/linear/check-circle';
+import { BookLinearIcon as Book } from '@solar-icons/js/linear/book';
+import { FileTextLinearIcon as FileText } from '@solar-icons/js/linear/file-text';
+import { StarsLinearIcon as Sparkles } from '@solar-icons/js/linear/stars';
+import { MoonLinearIcon as Moon } from '@solar-icons/js/linear/moon';
+import { MagnifierLinearIcon as Search } from '@solar-icons/js/linear/magnifier';
+import { AddLinearIcon as Plus } from '@solar-icons/js/linear/add';
+import { WidgetLinearIcon as LayoutGrid } from '@solar-icons/js/linear/widget';
+import { ListLinearIcon as List } from '@solar-icons/js/linear/list';
+import { ArrowRightLinearIcon as ArrowRight } from '@solar-icons/js/linear/arrow-right';
+import { MinusLinearIcon as Minus } from '@solar-icons/js/linear/minus';
+import { AltArrowLeftLinearIcon as ChevronLeft } from '@solar-icons/js/linear/alt-arrow-left';
+import { AltArrowRightLinearIcon as ChevronRight } from '@solar-icons/js/linear/alt-arrow-right';
+import { AltArrowDownLinearIcon as ChevronDown } from '@solar-icons/js/linear/alt-arrow-down';
+import { CloseLinearIcon as X } from '@solar-icons/js/linear/close';
+import { SettingsLinearIcon as Settings } from '@solar-icons/js/linear/settings';
+import { CopyLinearIcon as Copy } from '@solar-icons/js/linear/copy';
+import { DownloadLinearIcon as Download } from '@solar-icons/js/linear/download';
+import { MenuDotsLinearIcon as Ellipsis } from '@solar-icons/js/linear/menu-dots';
+import { TrashBinTrashLinearIcon as Trash2 } from '@solar-icons/js/linear/trash-bin-trash';
+import { HighlighterLinearIcon as Highlighter } from '@solar-icons/js/linear/highlighter';
 import { openDocument } from './books.js';
 import { artwork } from './art.js';
 import { setupSearch } from './search.js';
@@ -53,41 +51,45 @@ import { setupAI } from './assistant.js';
 const $ = (id) => document.getElementById(id);
 const fa = (n) => n.toLocaleString('fa');
 const icons = {
-  Maximize,
-  Minimize,
-  SlidersHorizontal,
-  Eye,
-  EyeOff,
-  ExternalLink,
-  RefreshCw,
-  ScanText,
-  Cable,
-  Pencil,
-  Languages,
-  Library,
-  BookOpen,
-  Heart,
-  CircleCheck,
-  Book,
-  FileText,
-  Sparkles,
-  Moon,
-  Search,
-  Plus,
-  LayoutGrid,
-  List,
-  ArrowRight,
-  Minus,
-  ChevronLeft,
-  ChevronRight,
-  ChevronDown,
-  X,
-  Settings,
-  Copy,
-  Download,
-  Highlighter,
+  EyeIcon: Eye,
+  EyeOffIcon: EyeOff,
+  ExternalLinkIcon: ExternalLink,
+  RefreshCwIcon: RefreshCw,
+  ScanTextIcon: ScanText,
+  SlidersHorizontalIcon: SlidersHorizontal,
+  MaximizeIcon: Maximize,
+  MinimizeIcon: Minimize,
+  CableIcon: Cable,
+  PencilIcon: Pencil,
+  LanguagesIcon: Languages,
+  LibraryIcon: Library,
+  BookOpenIcon: BookOpen,
+  HeartIcon: Heart,
+  CircleCheckIcon: CircleCheck,
+  BookIcon: Book,
+  FileTextIcon: FileText,
+  SparklesIcon: Sparkles,
+  MoonIcon: Moon,
+  SearchIcon: Search,
+  PlusIcon: Plus,
+  LayoutGridIcon: LayoutGrid,
+  ListIcon: List,
+  ArrowRightIcon: ArrowRight,
+  MinusIcon: Minus,
+  ChevronLeftIcon: ChevronLeft,
+  ChevronRightIcon: ChevronRight,
+  ChevronDownIcon: ChevronDown,
+  XIcon: X,
+  SettingsIcon: Settings,
+  CopyIcon: Copy,
+  DownloadIcon: Download,
+  EllipsisIcon: Ellipsis,
+  Trash2Icon: Trash2,
+  HighlighterIcon: Highlighter,
 };
 createIcons({ icons, nameAttr: 'data-icon' });
+
+
 function node(tag, cls = '', text = '') {
   const el = document.createElement(tag);
   el.className = cls;

@@ -49,7 +49,7 @@ for (const name of [
   'linkify-it',
   '@huggingface/tokenizers',
   'pdfjs-dist',
-  'lucide',
+  '@solar-icons/js',
   'jszip',
   'idb',
   '@fontsource-variable/vazirmatn',
@@ -68,6 +68,7 @@ for (const name of [
     }
   }
 }
+licenses += '@solar-icons/js third-party notices\n' + await readFile('node_modules/@solar-icons/js/LICENSE-THIRD-PARTY', 'utf8') + '\n\n';
 await writeFile('dist/NOTICES.txt', licenses);
 await samples();
 const { version } = JSON.parse(await readFile('package.json', 'utf8'));

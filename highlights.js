@@ -1,4 +1,10 @@
-import { Copy, Trash2, Check, Share2, NotebookPen, Pencil, createElement } from 'lucide';
+import { createElement } from './icons.js';
+import { CopyLinearIcon as Copy } from '@solar-icons/js/linear/copy';
+import { TrashBinTrashLinearIcon as Trash2 } from '@solar-icons/js/linear/trash-bin-trash';
+import { CheckLinearIcon as Check } from '@solar-icons/js/linear/check';
+import { ShareLinearIcon as Share2 } from '@solar-icons/js/linear/share';
+import { NotebookLinearIcon as NotebookPen } from '@solar-icons/js/linear/notebook';
+import { PenLinearIcon as Pencil } from '@solar-icons/js/linear/pen';
 
 const colors = { notes: 'زرد', mint: 'سبز', sky: 'آبی', rose: 'صورتی', lilac: 'بنفش' };
 const colorOf = (note) => (Object.hasOwn(colors, note?.color) ? note.color : 'notes');

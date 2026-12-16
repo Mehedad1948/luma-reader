@@ -1,4 +1,8 @@
-﻿import { Copy, Maximize, Minus, Plus, X } from 'lucide';
+﻿import { CopyLinearIcon as Copy } from '@solar-icons/js/linear/copy';
+import { MaximizeLinearIcon as Maximize } from '@solar-icons/js/linear/maximize';
+import { MinusLinearIcon as Minus } from '@solar-icons/js/linear/minus';
+import { AddLinearIcon as Plus } from '@solar-icons/js/linear/add';
+import { CloseLinearIcon as X } from '@solar-icons/js/linear/close';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const maxPixels = 16_000_000;
