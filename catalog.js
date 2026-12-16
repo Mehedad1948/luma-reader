@@ -1,4 +1,5 @@
 import { initTranslations } from './translation-store.js';
+import { initSummaries } from './summary-store.js';
 import {
   initTranslationSearch,
   mergeLanguages,
@@ -37,6 +38,7 @@ export function openIndex(path, readOnly = false) {
   `);
   if (!readOnly) {
     initTranslations(db);
+    initSummaries(db);
     initTranslationSearch(db);
   }
   return db;

@@ -1,4 +1,5 @@
 import { purgeTranslations, translationRequest } from './translation-store.js';
+import { summaryRequest } from './summary-store.js';
 import { parentPort, workerData } from 'node:worker_threads';
 import { openIndex, atomic, floats, search } from './catalog.js';
 import { normalize } from './passages.js';
@@ -54,9 +55,14 @@ function perform({ action, id, ...a }) {
     );
   }
   check(/^[0-9a-f]{64}$/.test(id));
+  if (['startSummary', 'summaryStatus', 'summaryResults'].includes(action))
+    return summaryRequest(db, id, { action, ...a });
   if (action === 'translation') return translationRequest(db, id, a);
   if (action === 'remove') {
-    if (a.deleteBook === true) purgeTranslations(db, id);
+    if (a.deleteBook === true) {
+      purgeTranslations(db, id);
+      db.prepare('DELETE FROM summary_jobs WHERE book=?').run(id);
+    }
     db.prepare('DELETE FROM books WHERE id=?').run(id);
     return status();
   }
@@ -145,7 +151,7 @@ function perform({ action, id, ...a }) {
 parentPort.on('message', ({ ticket, request }) => {
   try {
     const read =
-      ['status', 'vectors', 'search', 'pendingTranslation', 'searchTranslations'].includes(
+      ['status', 'vectors', 'search', 'pendingTranslation', 'searchTranslations', 'summaryStatus', 'summaryResults'].includes(
         request.action,
       ) ||
       (request.action === 'translation' && ['progress', 'available', 'read', 'terms'].includes(request.op));

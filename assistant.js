@@ -19,6 +19,10 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
   let partial = null;
   let task = 'translate';
   let summaryRange;
+  let summaryMode = 'ai';
+  let summaryPoll;
+  let pendingMcpRefresh = false;
+  let preparingMcp = false;
   let opening = 0;
   let editing = false;
   let writing = false;
@@ -34,6 +38,25 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     Array.from(lengthGroup.querySelectorAll('input'), (input) => [Number(input.value), input]),
   );
 
+  const rangeKey = (start, end) => end > start + 1 ? start + '-' + end : start;
+  async function importMcpSummaries(bookId, range) {
+    const results = await call(api.index({ action: 'summaryResults', id: bookId, start: range?.start, end: range?.end }));
+    if (!results.length) return false;
+    const tx = db.transaction(['books', 'drafts'], 'readwrite');
+    let imported = false;
+    if (await tx.objectStore('books').getKey(bookId)) {
+      const drafts = tx.objectStore('drafts');
+      for (const result of results) {
+        const id = [bookId, rangeKey(result.start, result.end), 'summary', 'MCP', result.id].join(':');
+        if (await drafts.getKey(id)) continue;
+        await drafts.add({ text: result.text, title: result.title, updated: result.updated }, id);
+        imported = true;
+      }
+    }
+    await tx.done;
+    if (imported) onSummary(bookId);
+    return imported;
+  }
   async function summaries(bookId, part) {
     const prefix = bookId + ':' + (part === undefined ? '' : part + ':summary:');
     const keys = await db.getAllKeys('drafts', IDBKeyRange.bound(prefix, prefix + '\uffff'));
@@ -59,6 +82,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     const version = ++listVersion;
     pane.replaceChildren();
     try {
+      await importMcpSummaries(active.id).catch(() => {});
       const entries = await summaries(active.id);
       if (current().active !== active || version !== listVersion) return;
       if (!entries.length) {
@@ -92,6 +116,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
   }
 
   function options(show) {
+    if (task === 'summary' && summaryMode === 'mcp') show = false;
     $('providerRow').hidden = !show;
     $('notice').hidden = !show;
     $('summaryOptions').setAttribute('aria-expanded', String(show));
@@ -124,18 +149,29 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
   }
   function display() {
     const summary = task === 'summary';
+    const mcp = summary && summaryMode === 'mcp';
     const text = $('answer').value;
     $('answer').hidden = !summary || !editing;
     $('translatePane').hidden = summary;
     $('readingSummary').hidden = !summary || editing || !text;
-    $('actions').hidden = editing;
+    $('actions').hidden = editing || (mcp && !text);
     $('editActions').hidden = !editing;
     $('editSummary').hidden = !summary || running || !text;
-    $('summaryOptions').hidden = !summary || !summaryReady || editing || running;
+    $('summaryOptions').hidden = !summary || mcp || !summaryReady || editing || running;
+    $('summaryFullscreen').hidden = !summary;
+    $('summaryModes').hidden = !summary;
+    $('summaryAI').disabled = $('summaryMCP').disabled = !summaryReady || editing || running || preparingMcp;
+    $('summaryAI').setAttribute('aria-pressed', String(!mcp));
+    $('summaryMCP').setAttribute('aria-pressed', String(mcp));
+    $('mcpSummary').hidden = !mcp || editing;
+    $('generate').hidden = mcp;
     $('openSummaries').hidden = !summary || editing || running;
     $('generate').classList.toggle('primary', !summary || running || !text || !!partial);
     $('copy').hidden = $('export').hidden = summary && (running || !text);
-    if (summary) displayComposer();
+    if (summary) {
+      displayComposer();
+      if (mcp) $('summaryComposer').hidden = $('summaryState').hidden = true;
+    }
     if (summary && !editing) {
       $('summaryContent').innerHTML = markdown.render(text);
       if (!running) $('readingSummary').scrollTop = 0;
@@ -144,7 +180,8 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
   function readMode() {
     editing = false;
     $('answer').value = savedText;
-    if (partial) summaryStatus('idle', 'خلاصهٔ ناتمام', 'برای تکمیل خلاصه، «ادامه» را بزنید.');
+    if (summaryMode === 'mcp') summaryStatus('');
+    else if (partial) summaryStatus('idle', 'خلاصهٔ ناتمام', 'برای تکمیل خلاصه، «ادامه» را بزنید.');
     else if (savedText) summaryStatus('saved', 'ذخیره‌شده در خلاصه‌های کتاب');
     else if (!services.find((s) => s.id === $('engine').value)?.connected) {
       summaryStatus('idle', 'اتصال به سرویس لازم است', 'برای خلاصه‌سازی، یک سرویس متصل را انتخاب کنید.');
@@ -157,6 +194,108 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     showSummaries();
   };
   $('summaryOptions').onclick = () => options($('providerRow').hidden);
+  function fullscreen(value) {
+    const button = $('summaryFullscreen');
+    const label = value ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه';
+    assistant.classList.toggle('summary-fullscreen', value);
+    button.setAttribute('aria-pressed', String(value));
+    button.setAttribute('aria-label', label);
+    button.title = label;
+  }
+  $('summaryFullscreen').onclick = () => fullscreen(!assistant.classList.contains('summary-fullscreen'));
+
+  function mcpContext() {
+    const { active, source } = current();
+    const range = summaryRange;
+    const session = opening;
+    return {
+      active, source, range,
+      valid: () => assistant.open && opening === session && current().active === active &&
+        task === 'summary' && summaryMode === 'mcp' && summaryRange === range,
+    };
+  }
+  async function watchMcp() {
+    clearTimeout(summaryPoll);
+    const { active, range, valid } = mcpContext();
+    const status = $('mcpSummaryStatus');
+    const button = $('copyMcpSummary');
+    if (!valid() || preparingMcp) return;
+    try {
+      const state = await call(api.index({ action: 'summaryStatus', id: active.id, start: range.start, end: range.end }));
+      if (!valid()) return;
+      const imported = await importMcpSummaries(active.id, range);
+      if (!valid()) return;
+      if (imported) pendingMcpRefresh = true;
+      if (pendingMcpRefresh && !editing && !writing && !preparingMcp) {
+        await loadDraft(undefined, true);
+        pendingMcpRefresh = false;
+      }
+      if (!valid()) return;
+      button.disabled = !state.enabled || preparingMcp;
+      status.textContent = !state.enabled ? 'دسترسی MCP را در مدیریت منابع روشن کنید.' :
+        state.pending ? 'در انتظار خلاصه از ایجنت…' :
+        savedText ? 'خلاصه در کتاب ذخیره شده است.' : 'پرامپت را به ایجنت متصل به لوما بدهید.';
+    } catch {
+      if (valid()) status.textContent = 'وضعیت درخواست خوانده نشد.';
+    } finally {
+      if (valid() && !preparingMcp) summaryPoll = setTimeout(watchMcp, 2500);
+    }
+  }
+  async function switchSummary(mode) {
+    if (mode === summaryMode) return;
+    clearTimeout(summaryPoll);
+    summaryMode = mode;
+    $('answer').value = savedText = '';
+    $('mcpSummaryStatus').textContent = '';
+    options(false);
+    display();
+    await reloadDraft(true);
+    if (mode === 'mcp' && mcpContext().valid()) watchMcp();
+  }
+  $('summaryAI').onclick = () => switchSummary('ai');
+  $('summaryMCP').onclick = () => switchSummary('mcp');
+  $('copyMcpSummary').onclick = async () => {
+    if (preparingMcp) return;
+    const { active, source, range, valid } = mcpContext();
+    clearTimeout(summaryPoll);
+    preparingMcp = true;
+    $('copyMcpSummary').disabled = true;
+    $('mcpSummaryStatus').textContent = 'در حال آماده‌سازی فصل…';
+    display();
+    try {
+      const scope = { id: active.id, start: range.start, end: range.end };
+      const state = await call(api.index({ action: 'summaryStatus', ...scope }));
+      if (!valid()) return;
+      if (!state.enabled) throw Error('دسترسی MCP را در مدیریت منابع روشن کنید.');
+      let request = state.pending;
+      if (!request) {
+        const pages = [];
+        for (let part = range.start; part < range.end; part++) {
+          pages.push(await source.text(part));
+          if (!valid()) return;
+        }
+        const text = pages.join('\n');
+        if (!text.trim()) throw Error('این فصل متن قابل استخراج ندارد.');
+        request = await call(api.index({ action: 'startSummary', ...scope, title: range.label, source: splitText(text, 11000) }));
+      }
+      if (!valid()) return;
+      await call(api.copyText(
+        'این فصل را به فارسی خلاصه کن و خلاصه را در لوما ذخیره کن.\n' +
+        'کتاب: ' + JSON.stringify(active.title) + '\n' +
+        'فصل: ' + JSON.stringify(range.label) + '\n' +
+        'شناسهٔ درخواست: ' + request.id,
+      ));
+      notify('پرامپت کپی شد.');
+    } catch (error) {
+      if (valid()) notify(error.message);
+    } finally {
+      preparingMcp = false;
+      if (assistant.open && task === 'summary') {
+        display();
+        if (summaryMode === 'mcp') watchMcp();
+      }
+    }
+  };
   $('editSummary').onclick = () => {
     editing = true;
     options(false);
@@ -183,6 +322,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     }
   };
   assistant.addEventListener('close', () => {
+    clearTimeout(summaryPoll);
     if (!$('summariesPane').hidden && current().active) listSummaries();
   });
   async function call(promise) {
@@ -267,7 +407,8 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
   }
   function resume() {
     assistant.showModal();
-    if (!editing) reloadDraft();
+    if (!editing) reloadDraft(summaryMode === 'mcp');
+    if (task === 'summary' && summaryMode === 'mcp') watchMcp();
   }
   function changed(connected) {
     settings.dispatchEvent(new CustomEvent('servicesChanged', { detail: { connected } }));
@@ -315,6 +456,11 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     const position = translator.busy ? translator.part : (entry?.start ?? active.position);
     const summary = mode === 'summary';
     task = mode;
+    pendingMcpRefresh = false;
+    summaryMode = entry?.engine === 'MCP' ? 'mcp' : 'ai';
+    fullscreen(false);
+    $('mcpSummaryStatus').textContent = '';
+    $('copyMcpSummary').disabled = true;
     summaryReady = false;
     retrySummaryLoad = undefined;
     savedFocus = $('summaryFocus').value = '';
@@ -355,8 +501,11 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
             ? { start: entry.start, end: entry.end, label: entry.record.title || range.label }
             : range;
           $('summaryTitle').textContent = summaryRange.label;
-          $('readingSummary').style.setProperty('--size', $('page').style.getPropertyValue('--size'));
-          await loadDraft(entry, true);
+          assistant.style.setProperty('--size', $('page').style.getPropertyValue('--size'));
+          await importMcpSummaries(active.id, summaryRange).catch(() => {});
+          if (session !== opening || !assistant.open) return;
+          await loadDraft(entry, true, true);
+          if (session === opening && assistant.open && summaryMode === 'mcp') watchMcp();
         } catch (error) {
           if (session === opening && assistant.open) summaryLoadError(error, prepareSummary);
         }
@@ -381,15 +530,15 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     $('generate').textContent = 'تلاش دوباره';
     $('generate').disabled = false;
   }
-  async function reloadDraft() {
+  async function reloadDraft(findSaved = false) {
     retrySummaryLoad = undefined;
     try {
-      await loadDraft();
+      await loadDraft(undefined, findSaved === true);
     } catch (error) {
       if (task === 'summary' && assistant.open) summaryLoadError(error, reloadDraft);
     }
   }
-  async function loadDraft(entry, findSaved = false) {
+  async function loadDraft(entry, findSaved = false, initial = false) {
     if (task === 'translate') return translator.load(services.find((s) => s.id === $('engine').value));
     const id = ++version;
     const { active } = current();
@@ -397,13 +546,14 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     let model = services.find((s) => s.id === engine).model;
     const part = task === 'summary' ? summaryRange.start : Number($('part').value);
     const multi = task === 'summary' && summaryRange.end - part > 1;
-    const range = multi ? part + '-' + summaryRange.end : part;
+    const range = rangeKey(part, summaryRange.end);
     if (findSaved && !entry) {
       const existing = await summaries(active.id, range);
       if (id !== version || !assistant.open) return;
-      entry = existing[0];
+      entry = initial ? existing[0] : existing.find((item) => (item.engine === 'MCP') === (summaryMode === 'mcp'));
     }
-    if (entry) {
+    if (initial && entry?.engine === 'MCP') summaryMode = 'mcp';
+    if (entry && entry.engine !== 'MCP') {
       engine = entry.engine;
       model = entry.model;
       $('engine').value = engine;
@@ -419,7 +569,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     $('answer').value = '';
     $('answer').disabled = true;
     $('generate').disabled = true;
-    const draft = entry?.record || (await db.get('drafts', key));
+    const draft = entry?.record || (summaryMode === 'ai' ? await db.get('drafts', key) : undefined);
     if (id !== version || !assistant.open) return;
     $('answer').disabled = false;
     $('generate').disabled = false;
@@ -432,7 +582,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
       lengthOptions.get(savedLength).checked = true;
     }
     savedText = $('answer').value = draft?.text || '';
-    $('generate').textContent = !services.find((s) => s.id === engine).connected
+    $('generate').textContent = !services.find((s) => s.id === engine)?.connected
       ? 'اتصال به سرویس'
       : partial
         ? 'ادامه'
@@ -508,10 +658,12 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
   }
   assistant.oncancel = (e) => {
     e.preventDefault();
+    if (assistant.classList.contains('summary-fullscreen') && !running && !editing) return fullscreen(false);
     closeAssistant();
   };
   assistant.querySelector('.close').onclick = closeAssistant;
   $('generate').onclick = async () => {
+    if (task === 'summary' && summaryMode === 'mcp') return;
     if (running) return stop();
     if (translator.busy) return translator.cancel();
     if (task === 'summary' && retrySummaryLoad) return retrySummaryLoad();

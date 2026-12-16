@@ -593,7 +593,7 @@ app.once('browser-window-created', (_, win) => {
       const client = new Client({ name: 'luma-test', version: '1' });
       await client.connect(new StdioClientTransport(config));
       const tool = (name, args = {}) => client.callTool({ name, arguments: args });
-      assert.equal((await client.listTools()).tools.length, 12);
+      assert.equal((await client.listTools()).tools.length, 14);
       assert((await tool('list_books')).isError);
       await exec("el('goAgents').click();el('enableAgents').click()");
       await until("!el('checkMcp').disabled");
@@ -771,6 +771,40 @@ app.once('browser-window-created', (_, win) => {
       console.log(
         'Translation tests passed for API, manual edit, MCP writes, persistence, conflicts, revocation, EPUB and PDF.',
       );
+      await exec("window.luma.index({action:'settings',key:'enabled',value:true})");
+      await exec("el('summary').click()");
+      await until("el('assistant').open && !el('summaryMCP').disabled");
+      await exec("el('summaryFullscreen').click(); el('summaryMCP').click()");
+      await until("!el('copyMcpSummary').disabled && !el('mcpSummary').hidden");
+      assert(await exec("el('summaryFullscreen').getAttribute('aria-pressed') === 'true' && Math.abs(el('assistant').getBoundingClientRect().width - innerWidth) < 2"));
+      let copiedSummaryPrompt;
+      clipboard.writeText = async (text) => { copiedSummaryPrompt = text; };
+      try {
+        await exec("el('copyMcpSummary').click()");
+        await until("el('mcpSummaryStatus').textContent.includes('در انتظار')");
+      } finally {
+        clipboard.writeText = writeText;
+      }
+      const requestId = copiedSummaryPrompt?.match(/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/)?.[0];
+      assert(requestId, 'Summary prompt is copied with a request ID');
+      const summaryClient = new Client({ name: 'luma-summary-test', version: '1' });
+      await summaryClient.connect(new StdioClientTransport(config));
+      try {
+        const summaryTool = (name, args) => summaryClient.callTool({ name, arguments: args });
+        const getSource = (id) => summaryTool('get_summary_source', { requestId: id });
+        assert((await getSource(require('node:crypto').randomUUID())).isError);
+        assert((await getSource(requestId)).structuredContent.text.trim());
+        const save = (text) => summaryTool('save_chapter_summary', { requestId, text });
+        assert((await save('**خلاصهٔ فصل از ایجنت**')).structuredContent.saved);
+        assert((await save('بازنویسی')).isError);
+        assert((await getSource(requestId)).isError);
+        await until("el('summaryContent').textContent.includes('خلاصهٔ فصل از ایجنت')");
+        assert(await exec("getComputedStyle(el('summaryContent')).fontSize === getComputedStyle(document.querySelector('#page article')).fontSize"));
+        await exec("el('openSummaries').click()");
+        await until("[...el('summariesPane').querySelectorAll('button')].some(b=>b.textContent.includes('MCP'))");
+      } finally {
+        await summaryClient.close();
+      }
       assert.deepEqual(exceptions, []);
       console.log('SMOKE PASS');
       app.exit(0);

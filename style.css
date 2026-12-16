@@ -2320,7 +2320,7 @@ footer :is(#prev, #next):is(:hover, :focus-visible) {
 }
 #assistant.summary {
   --summary-gutter: clamp(16px, 3.5vw, 36px);
-  width: min(730px, 94vw);
+  width: min(840px, 94vw);
   background: var(--card);
   max-height: 90dvh;
   border-radius: 24px;
@@ -2328,6 +2328,68 @@ footer :is(#prev, #next):is(:hover, :focus-visible) {
 #assistant.summary[open] {
   display: flex;
   flex-direction: column;
+}
+#assistant.summary.summary-fullscreen {
+  inset: 0;
+  margin: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+}
+#assistant.summary-fullscreen section,
+#assistant.summary-fullscreen #readingSummary {
+  flex: 1;
+}
+#assistant.summary-fullscreen #summaryContent {
+  max-inline-size: 85ch;
+  margin-inline: auto;
+}
+#summaryFullscreen[aria-pressed='false'] svg:last-child,
+#summaryFullscreen[aria-pressed='true'] svg:first-child {
+  display: none;
+}
+#summaryModes {
+  display: flex;
+  align-self: flex-start;
+  flex: none;
+  gap: 4px;
+  margin: 14px var(--summary-gutter) 0;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+#summaryModes button {
+  padding: 5px 12px;
+  font-size: 13px;
+}
+#summaryModes button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--tint);
+}
+#mcpSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 var(--summary-gutter) 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+#mcpSummary p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+#mcpSummary button {
+  font-size: 14px;
 }
 #assistant.summary header {
   background: linear-gradient(110deg, var(--card), color-mix(in srgb, var(--tint) 48%, var(--card)));
@@ -2398,7 +2460,7 @@ footer :is(#prev, #next):is(:hover, :focus-visible) {
   letter-spacing: 0.01em;
 }
 #summaryContent {
-  font-size: clamp(18px, var(--size, 20px), 28px);
+  font-size: var(--size, 21px);
   line-height: 2.06;
   overflow-wrap: anywhere;
 }
@@ -2612,7 +2674,7 @@ footer :is(#prev, #next):is(:hover, :focus-visible) {
   padding: 24px 36px;
   border-radius: 0;
   resize: none;
-  font-size: 18px;
+  font-size: var(--size, 21px);
   line-height: 2;
   user-select: text;
 }

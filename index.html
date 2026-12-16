@@ -539,6 +539,9 @@
     <dialog id="assistant" aria-labelledby="assistantTitle">
       <header>
         <h2 id="assistantTitle">دستیار مطالعه</h2>
+        <button id="summaryFullscreen" title="تمام‌صفحه" aria-label="تمام‌صفحه" aria-pressed="false" hidden>
+          <i data-icon="Maximize"></i><i data-icon="Minimize"></i>
+        </button>
         <button id="openSummaries" hidden><i data-icon="Library"></i>خلاصه‌های کتاب</button>
         <button
           id="summaryOptions"
@@ -620,7 +623,15 @@
             <div dir="auto" id="oldText"></div>
           </details>
         </div>
+        <div id="summaryModes" role="group" aria-label="روش خلاصه‌سازی" hidden>
+          <button id="summaryAI" aria-pressed="true">هوش مصنوعی</button>
+          <button id="summaryMCP" aria-pressed="false">ایجنت MCP</button>
+        </div>
         <h1 id="summaryTitle" dir="auto" hidden></h1>
+        <div id="mcpSummary" hidden>
+          <p id="mcpSummaryStatus" role="status"></p>
+          <button id="copyMcpSummary" class="tint"><i data-icon="Copy"></i>کپی پرامپت</button>
+        </div>
         <div id="summaryState" hidden>
           <div class="summary-state-heading">
             <span class="translation-spinner" aria-hidden="true"></span>
