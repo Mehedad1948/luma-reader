@@ -98,7 +98,7 @@ export function setupReading({ $, current, continuous, render, fa }) {
     width.value = localStorage.columnWidth;
   }
   function applyWidth() {
-    page.style.setProperty('--column', width.value + 'px');
+    view.style.setProperty('--column', width.value + 'px');
     const text = fa(Number(width.value)) + ' پیکسل';
     widthValue.textContent = text;
     width.setAttribute('aria-valuetext', text);

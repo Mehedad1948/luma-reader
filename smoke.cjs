@@ -390,11 +390,19 @@ app.once('browser-window-created', (_, win) => {
       );
       await snap('summaries');
       await exec("el('summariesPane').querySelector('button').click()");
+      await until("!el('summaryPage').hidden && el('readerSummaryContent').textContent.includes('یادداشت من') && !el('assistant').open");
+      assert(await exec("!el('summaryBadge').hidden && !el('returnToText').hidden && el('page').hidden && !el('readerSummaryContent').querySelector('img')"));
+      await snap('reader-summary');
+      await exec("el('manageSummary').click()");
       await until("el('summaryContent').textContent.includes('یادداشت من') && el('answer').hidden");
       await until("el('answer').value.includes('آزمایشی') && !el('answer').disabled");
       assert(await exec("el('summaryLength').querySelector('input:checked').value==='1'"));
       assert.equal(calls, 3);
-      await exec("el('assistant').close();el('summary').click()");
+      await exec("el('summaryFullscreen').click()");
+      await until("!el('assistant').open && !el('summaryPage').hidden");
+      await exec("el('returnToText').click()");
+      await until("el('summaryPage').hidden && document.querySelector('#page article h1')?.textContent.includes('سنگ')");
+      await exec("el('summary').click()");
       await until("el('answer').value.includes('3') && !el('answer').disabled");
       assert.equal(calls, 3);
       await exec("el('summaryOptions').click();el('configure').click()");
@@ -447,7 +455,11 @@ app.once('browser-window-created', (_, win) => {
         "el('summaryContent').querySelector('strong')?.textContent.includes('قدیمی') && el('answer').hidden",
       );
       assert.equal(calls, 3);
-      await exec(`el('assistant').close();el('toc').click()`);
+      await exec("el('summaryFullscreen').click()");
+      await until("!el('summaryPage').hidden && el('readerSummaryContent').textContent.includes('قدیمی')");
+      await exec("el('returnToText').click()");
+      await until("el('summaryPage').hidden && currentPdf() === pdfPage(0) && !!pdfPage(0)?.querySelector('canvas')");
+      await exec("el('toc').click()");
       await until("pdfPage(1)?.querySelector('canvas')");
       await exec("window.firstPdfCanvas=pdfPage(0).querySelector('canvas');el('viewport').scrollTop=pdfPage(1).offsetTop+5");
       await until("currentPdf() === pdfPage(1) && currentPdf()?.textContent.includes('moving')");
@@ -646,9 +658,9 @@ app.once('browser-window-created', (_, win) => {
       await exec("el('toc').click();el('summariesTab').click()");
       await until("!!el('summariesPane').querySelector('button')");
       await exec("el('summariesPane').querySelector('button').click()");
-      await until("el('summaryContent').textContent.includes('یادداشت من') && el('answer').hidden");
+      await until("el('readerSummaryContent').textContent.includes('یادداشت من') && !el('summaryPage').hidden");
       assert.equal(calls, 3);
-      await exec("el('assistant').close();el('back').click();el('openResearch').click()");
+      await exec("el('back').click();el('openResearch').click()");
       assert(await exec("!el('research').hidden && el('settings').hidden"));
       await exec("el('tabSources').click()");
       await until("!el('settings').hidden && el('sourceRows').children.length>=4");
@@ -844,12 +856,12 @@ app.once('browser-window-created', (_, win) => {
       await exec("window.luma.index({action:'settings',key:'enabled',value:true})");
       await exec("el('summary').click()");
       await until("el('assistant').open && !el('summaryMCP').disabled");
-      await exec("el('summaryFullscreen').click(); el('summaryMCP').click()");
+      await exec("el('summaryMCP').click()");
       await until("el('copyMcpSummary').disabled && el('mcpSummaryAccess').textContent.includes('فعال نیست')");
       await snap('mcp-summary-access');
       await exec(`window.luma.index({action:'grant',id:${JSON.stringify(bookId)},key:'shared',value:true})`);
       await until("!el('copyMcpSummary').disabled && el('mcpSummaryAccess').textContent.includes('مجاز است')");
-      assert(await exec("el('summaryFullscreen').getAttribute('aria-pressed') === 'true' && Math.abs(el('assistant').getBoundingClientRect().width - innerWidth) < 2"));
+      assert(await exec("el('summaryFullscreen').hidden"));
       let copiedSummaryPrompt;
       clipboard.writeText = async (text) => { copiedSummaryPrompt = text; };
       try {
@@ -873,7 +885,10 @@ app.once('browser-window-created', (_, win) => {
         assert((await getSource(requestId)).isError);
         await until("el('summaryContent').textContent.includes('خلاصهٔ فصل از ایجنت')");
         assert(await exec("getComputedStyle(el('summaryContent')).fontSize === getComputedStyle(document.querySelector('#page article')).fontSize"));
-        await exec("el('openSummaries').click()");
+        await exec("el('summaryFullscreen').click()");
+        await until("!el('assistant').open && !el('summaryPage').hidden && el('readerSummaryContent').textContent.includes('خلاصهٔ فصل از ایجنت')");
+        assert(await exec("el('mcpSummary').closest('dialog').open === false && !el('summaryBadge').hidden"));
+        await exec("el('summariesTab').click()");
         await until("[...el('summariesPane').querySelectorAll('button')].some(b=>b.textContent.includes('MCP'))");
         await exec("el('back').click(); document.querySelector('[data-filter=summaries]').click()");
         await until("!!el('shelf').querySelector('.book[title=\"جایی میان کاج‌ها\"]')");

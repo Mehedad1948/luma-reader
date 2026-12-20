@@ -6,7 +6,7 @@ export const markdown = new MarkdownIt({ html: false, linkify: false, breaks: tr
 markdown.renderer.rules.image = () => '';
 markdown.renderer.rules.link_open = markdown.renderer.rules.link_close = () => '';
 
-export function setupAI($, db, notify, current, showSummaries, onSummary, showTranslation) {
+export function setupAI($, db, notify, current, showSummaries, onSummary, showTranslation, showSummary) {
   const translator = setupTranslation({ $, db, current, notify, call, show: showTranslation });
   const api = window.luma;
   const settings = $('settings');
@@ -119,7 +119,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
           .join(' · ');
         button.title = entry.model;
         button.append(title, description);
-        button.onclick = () => openAssistant('summary', entry);
+        button.onclick = () => showSummary(entry);
         pane.append(button);
       }
     } catch {
@@ -170,7 +170,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     $('editActions').hidden = !editing;
     $('editSummary').hidden = !summary || running || !text;
     $('summaryOptions').hidden = !summary || mcp || !summaryReady || editing || running;
-    $('summaryFullscreen').hidden = !summary;
+    $('summaryFullscreen').hidden = !summary || editing || running || !summaryReady || !text;
     $('summaryModes').hidden = !summary;
     $('summaryAI').disabled = $('summaryMCP').disabled = !summaryReady || editing || running || preparingMcp;
     $('summaryAI').setAttribute('aria-pressed', String(!mcp));
@@ -206,15 +206,16 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     showSummaries();
   };
   $('summaryOptions').onclick = () => options($('providerRow').hidden);
-  function fullscreen(value) {
-    const button = $('summaryFullscreen');
-    const label = value ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه';
-    assistant.classList.toggle('summary-fullscreen', value);
-    button.setAttribute('aria-pressed', String(value));
-    button.setAttribute('aria-label', label);
-    button.title = label;
-  }
-  $('summaryFullscreen').onclick = () => fullscreen(!assistant.classList.contains('summary-fullscreen'));
+  $('summaryFullscreen').onclick = () => {
+    if (editing || running || !summaryReady || !savedText.trim()) return;
+    const [, , , engine, ...model] = key.split(':');
+    const entry = {
+      id: key, start: summaryRange.start, end: summaryRange.end, engine, model: model.join(':'),
+      record: { text: savedText, title: summaryRange.label, partial, focus: savedFocus, length: savedLength },
+    };
+    assistant.close();
+    showSummary(entry);
+  };
 
   function mcpContext() {
     const { active, source } = current();
@@ -485,7 +486,6 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     task = mode;
     pendingMcpRefresh = false;
     summaryMode = entry?.engine === 'MCP' ? 'mcp' : 'ai';
-    fullscreen(false);
     resetMcpStatus();
     summaryReady = false;
     retrySummaryLoad = undefined;
@@ -548,7 +548,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
       if (session === opening) assistant.querySelector('section').inert = false;
     }
   }
-  $('summary').onclick = () => openAssistant('summary');
+  $('summary').onclick = () => openAssistant('summary', current().summary);
   $('ai').onclick = () => openAssistant('translate');
   function summaryLoadError(error, retry) {
     retrySummaryLoad = retry;
@@ -595,7 +595,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     $('answer').value = '';
     $('answer').disabled = true;
     $('generate').disabled = true;
-    const draft = entry?.record || (summaryMode === 'ai' ? await db.get('drafts', key) : undefined);
+    const draft = (entry || summaryMode === 'ai') ? await db.get('drafts', key) : undefined;
     if (id !== version || !assistant.open) return;
     $('answer').disabled = false;
     $('generate').disabled = false;
@@ -684,7 +684,6 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
   }
   assistant.oncancel = (e) => {
     e.preventDefault();
-    if (assistant.classList.contains('summary-fullscreen') && !running && !editing) return fullscreen(false);
     closeAssistant();
   };
   assistant.querySelector('.close').onclick = closeAssistant;

@@ -89,10 +89,6 @@
         <div id="researchScroll">
           <section id="discover">
             <div class="r-lead">
-              <div class="r-lead-heading">
-                <div class="eyebrow"><i data-icon="ScanText"></i>جست‌وجوی آفلاین</div>
-                <h1>دنبال چه می‌گردید؟</h1>
-              </div>
               <form id="researchForm">
                 <div class="r-field">
                   <input
@@ -334,7 +330,12 @@
         <button id="highlight" title="هایلایت متن انتخاب‌شده یا مرور هایلایت‌ها">
           <i data-icon="Highlighter"></i>
         </button>
-        <strong id="booktitle" dir="auto"></strong>
+        <div id="readerTitle">
+          <strong id="booktitle" dir="auto"></strong>
+          <span id="summaryBadge" class="tint" hidden>خلاصه</span>
+        </div>
+        <button id="returnToText" class="tint" hidden><i data-icon="ArrowRight"></i>بازگشت به متن کتاب</button>
+        <button id="manageSummary" title="مدیریت خلاصه" hidden><i data-icon="Settings"></i></button>
         <button
           id="readingButton"
           popovertarget="readingOptions"
@@ -430,7 +431,15 @@
             <div id="matches"></div>
           </section>
         </aside>
-        <div id="viewport" tabindex="0"><div id="page"></div></div>
+        <div id="viewport" tabindex="0">
+          <div id="page"></div>
+          <div id="summaryPage" hidden>
+            <article dir="rtl">
+              <h1 id="readerSummaryTitle" dir="auto"></h1>
+              <div id="readerSummaryContent"></div>
+            </article>
+          </div>
+        </div>
       </div>
       <footer id="readerFooter">
         <button id="footerToggle" aria-controls="footerControls" aria-expanded="true" aria-label="جمع‌کردن نوار پایین">
@@ -566,8 +575,8 @@
     <dialog id="assistant" aria-labelledby="assistantTitle">
       <header>
         <h2 id="assistantTitle">دستیار مطالعه</h2>
-        <button id="summaryFullscreen" title="تمام‌صفحه" aria-label="تمام‌صفحه" aria-pressed="false" hidden>
-          <i data-icon="Maximize"></i><i data-icon="Minimize"></i>
+        <button id="summaryFullscreen" title="مطالعهٔ تمام‌صفحه" aria-label="مطالعهٔ تمام‌صفحه" hidden>
+          <i data-icon="Maximize"></i>
         </button>
         <button id="openSummaries" hidden><i data-icon="Library"></i>خلاصه‌های کتاب</button>
         <button

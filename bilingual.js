@@ -142,12 +142,13 @@ export function setupBilingual({ $, node, current, render, notify, fa }) {
     mode.value = language;
   }
   async function refresh() {
-    const { active, source } = current();
-    if (!active || !source || document.querySelector('dialog[open]')) return;
+    const { active, source, summary } = current();
+    if (!active || !source || summary || document.querySelector('dialog[open]')) return;
     const part = active.position;
     const rows = await translation(active.id, 'read', { part });
     if (
       current().active === active &&
+      !current().summary &&
       active.position === part &&
       signature !== stamp(rows) &&
       !document.querySelector('dialog[open]')

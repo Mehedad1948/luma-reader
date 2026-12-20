@@ -47,7 +47,7 @@ import { openDocument } from './books.js';
 import { createPdfScroll } from './pdf-scroll.js';
 import { artwork } from './art.js';
 import { setupSearch } from './search.js';
-import { setupAI } from './assistant.js';
+import { setupAI, markdown } from './assistant.js';
 
 const $ = (id) => document.getElementById(id);
 const fa = (n) => n.toLocaleString('fa');
@@ -153,6 +153,7 @@ let list = localStorage.view === 'list';
 let zoom = Number(localStorage.zoom) || 1;
 let size = Number(localStorage.size) || 21;
 let renderId = 0;
+let summaryEntry = null;
 const searchKey = (str) =>
   str
     .toLowerCase()
@@ -166,15 +167,27 @@ const searchKey = (str) =>
 function save(book) {
   return db.put('books', book, book.id).catch(() => notify('ذخیرهٔ تغییرات ممکن نشد.'));
 }
-const bilingual = setupBilingual({ $, node, current: () => ({ source, active }), render, notify, fa });
+const bilingual = setupBilingual({ $, node, current: () => ({ source, active, summary: summaryEntry }), render, notify, fa });
 const assistant = setupAI(
   $,
   db,
   notify,
-  () => ({ active, source }),
+  () => ({ active, source, summary: summaryEntry }),
   () => setPane('summaries'),
-  (id) => research.sync(id, 'summaries'),
+  (id) => {
+    research.sync(id, 'summaries');
+    const entry = summaryEntry;
+    if (entry && active?.id === id) {
+      db.get('drafts', entry.id).then((record) => {
+        if (summaryEntry === entry && record) {
+          summaryEntry = { ...entry, record };
+          drawReaderSummary();
+        }
+      }).catch(() => {});
+    }
+  },
   bilingual.switchTo,
+  showReaderSummary,
 );
 const readingTheme = $('readingTheme');
 const themeChoices = new Map(
@@ -555,14 +568,14 @@ const highlights = setupHighlights({
 let positionTimer;
 function storePosition() {
   clearTimeout(positionTimer);
-  if (!active || rendering) return;
+  if (!active || rendering || summaryEntry) return;
   if (pdfScroll) syncPdfPosition();
   else active.offset = view.scrollTop / Math.max(1, view.scrollHeight - view.clientHeight);
   if (active.format === 'PDF') active.continuousPdf = !!pdfScroll;
   save(active);
 }
 view.onscroll = () => {
-  if (!active || rendering) return;
+  if (!active || rendering || summaryEntry) return;
   if (pdfScroll) syncPdfPosition();
   reading.refresh();
   clearTimeout(positionTimer);
@@ -641,8 +654,48 @@ function clearPdfScroll() {
   pdfScroll = null;
   previous?.dispose();
 }
+function drawReaderSummary() {
+  $('readerSummaryTitle').textContent = summaryEntry.record.title || source.labels[summaryEntry.start];
+  $('readerSummaryContent').innerHTML = markdown.render(summaryEntry.record.text);
+  $('summaryBadge').textContent = summaryEntry.record.partial ? 'خلاصهٔ ناتمام' : 'خلاصه';
+}
+function showReaderSummary(entry) {
+  if (!active) return;
+  if (!summaryEntry) {
+    storePosition();
+    ++renderId;
+    rendering = false;
+    highlights.reset();
+    CSS.highlights.clear();
+    getSelection().removeAllRanges();
+    clearPdfScroll();
+    $('page').replaceChildren();
+    $('reader').classList.remove('focus', 'awake');
+  }
+  summaryEntry = entry;
+  $('reader').classList.add('reading-summary');
+  $('page').hidden = true;
+  $('summaryPage').hidden = false;
+  $('summaryBadge').hidden = $('returnToText').hidden = $('manageSummary').hidden = false;
+  drawReaderSummary();
+  if (pane && pane !== 'summaries') setPane('summaries');
+  view.scrollTop = view.scrollLeft = 0;
+  view.focus({ preventScroll: true });
+}
+function clearReaderSummary() {
+  if (!summaryEntry) return;
+  summaryEntry = null;
+  $('reader').classList.remove('reading-summary');
+  $('summaryPage').hidden = true;
+  $('readerSummaryContent').replaceChildren();
+  $('summaryBadge').hidden = $('returnToText').hidden = $('manageSummary').hidden = true;
+  $('page').hidden = false;
+}
+$('returnToText').onclick = () => render(active.position, active.offset, '', $('languageMode').value === 'source');
+$('manageSummary').onclick = () => $('summary').click();
 async function render(index, offset = 0, fragment = '', originalOnly = false) {
   if (!source || index < 0 || index >= active.count) return;
+  clearReaderSummary();
   const id = ++renderId;
   const legacyOffset = !!offset && !active.continuousPdf;
   rendering = true;
@@ -652,6 +705,7 @@ async function render(index, offset = 0, fragment = '', originalOnly = false) {
   showPosition(index);
   active.offset = offset;
   $('page').style.setProperty('--size', size + 'px');
+  view.style.setProperty('--size', size + 'px');
   try {
     const width = Math.max(1, Math.round(Math.min(800, view.clientWidth - 48) * zoom));
     const page = $('page');
@@ -708,6 +762,7 @@ async function render(index, offset = 0, fragment = '', originalOnly = false) {
 }
 $('back').onclick = () => {
   storePosition();
+  clearReaderSummary();
   ++renderId;
   ++positionRevision;
   clearTimeout(focusTimer);
@@ -893,6 +948,7 @@ function resizeSidebar(width) {
   refreshSidebarGrip();
 }
 function resizeReadingView(offset) {
+  if (summaryEntry) return;
   if (active.format === 'PDF') render(active.position, offset, '', !!pdfScroll);
   else view.scrollTop = offset * (view.scrollHeight - view.clientHeight);
 }
@@ -936,6 +992,7 @@ sidebarGrip.onkeydown = (event) => {
   commitSidebarWidth(width, active.offset);
 };
 function setPane(next, resize = true) {
+  const leaveSummary = summaryEntry && next && next !== 'summaries';
   const wasOpen = !!pane;
   if (resize && !rendering) storePosition();
   if (pane === 'find' && next !== 'find') {
@@ -969,7 +1026,8 @@ function setPane(next, resize = true) {
     $(id).setAttribute('aria-expanded', String(on));
   }
   if (!resize) return;
-  if (wasOpen !== !!next) resizeReadingView(active.offset);
+  if (leaveSummary) $('returnToText').click();
+  else if (wasOpen !== !!next) resizeReadingView(active.offset);
   if (next === 'find') search.open();
   else if (next === 'highlights') highlights.drawHighlights(true);
   else if (next === 'notes') highlights.drawNotes();
@@ -997,7 +1055,7 @@ function wakeControls() {
   focusTimer = setTimeout(() => reader.classList.remove('awake'), 1700);
 }
 function toggleFocus() {
-  if (!active || !source) return;
+  if (!active || !source || summaryEntry) return;
   storePosition();
   highlights.dismiss();
   if ($('readingOptions').matches(':popover-open')) $('readingOptions').hidePopover();
@@ -1015,7 +1073,7 @@ $('focusMode').onclick = $('exitFocus').onclick = toggleFocus;
 $('focusPrev').onclick = () => $('prev').click();
 $('focusNext').onclick = () => $('next').click();
 
-const zooming = () => active.format === 'PDF' && $('languageMode').value !== 'fa';
+const zooming = () => !summaryEntry && active.format === 'PDF' && $('languageMode').value !== 'fa';
 function showSize() {
   const pdf = zooming();
   $('sizeLabel').textContent = pdf ? 'بزرگ‌نمایی صفحه' : 'اندازهٔ متن';
@@ -1024,7 +1082,10 @@ function showSize() {
   $('larger').disabled = pdf ? zoom >= 3 : size >= 40;
 }
 $('readingOptions').addEventListener('beforetoggle', (e) => {
-  if (e.newState === 'open') showSize();
+  if (e.newState === 'open') {
+    showSize();
+    if (summaryEntry) $('pdfWidthHint').hidden = true;
+  }
 });
 $('smaller').onclick = $('larger').onclick = (e) => {
   storePosition();
@@ -1033,9 +1094,11 @@ $('smaller').onclick = $('larger').onclick = (e) => {
     localStorage.zoom = zoom = Math.max(0.5, Math.min(3, zoom + step * 0.15));
     resizeReadingView(active.offset);
   } else {
+    const offset = summaryEntry ? view.scrollTop / Math.max(1, view.scrollHeight - view.clientHeight) : active.offset;
     localStorage.size = size = Math.max(14, Math.min(40, size + step * 2));
     $('page').style.setProperty('--size', size + 'px');
-    view.scrollTop = active.offset * (view.scrollHeight - view.clientHeight);
+    view.style.setProperty('--size', size + 'px');
+    view.scrollTop = offset * (view.scrollHeight - view.clientHeight);
   }
   showSize();
 };
@@ -1097,6 +1160,10 @@ document.onkeydown = (e) => {
   }
   if (active && e.key === 'Escape') {
     if ($('readingOptions').matches(':popover-open')) return;
+    if (summaryEntry) {
+      e.preventDefault();
+      return $('returnToText').click();
+    }
     if (highlights.dismiss()) {
       e.preventDefault();
       return;
@@ -1117,6 +1184,7 @@ document.onkeydown = (e) => {
     return setPane(null);
   }
   if (!active || !source || e.target.matches('input,select,textarea')) return;
+  if (summaryEntry) return;
   if (e.key === 'Escape') $('back').click();
   if (e.key === 'ArrowLeft' && active.position + 1 < active.count) $('next').click();
   if (e.key === 'ArrowRight') $('prev').click();
