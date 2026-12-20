@@ -391,6 +391,11 @@ export function setupSearch({ $, db, hasIndex, current, displayed, minScrollTop,
     hint();
     if (!semantic && input.value.trim()) timer = setTimeout(search, 230);
   };
+  $('clearBookQuery').onclick = () => {
+    input.value = '';
+    input.oninput();
+    input.focus();
+  };
   $('scope').onchange = $('searchLanguage').onchange = () => search();
   $('languageMode').addEventListener('change', () => {
     if (

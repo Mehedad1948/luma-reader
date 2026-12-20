@@ -404,14 +404,17 @@
               <button id="semantic" aria-pressed="false">معنایی</button>
             </div>
             <form id="lookup">
-              <input
-                type="search"
-                dir="auto"
-                id="bookQuery"
-                aria-label="جست‌وجو در متن"
-                maxlength="400"
-                autocomplete="off"
-              />
+              <div class="book-query-field">
+                <input
+                  type="search"
+                  dir="auto"
+                  id="bookQuery"
+                  aria-label="جست‌وجو در متن"
+                  maxlength="400"
+                  autocomplete="off"
+                />
+                <button type="button" id="clearBookQuery" aria-label="پاک‌کردن عبارت جست‌وجو">پاک‌کردن</button>
+              </div>
               <button class="primary" title="جست‌وجو"><i data-icon="Search"></i></button>
             </form>
             <div class="row">

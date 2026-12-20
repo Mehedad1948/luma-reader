@@ -479,6 +479,10 @@ app.once('browser-window-created', (_, win) => {
       await until("!!el('matches').querySelector('.result')");
       await exec("document.querySelector('.result').click()");
       await until("currentPdf()?.textContent.includes('observatory') && CSS.highlights.get('found')?.size");
+      await exec("el('viewport').focus({preventScroll:true})");
+      assert(await exec("el('clearBookQuery').getClientRects().length > 0 && document.activeElement!==el('bookQuery')"));
+      await exec("el('clearBookQuery').click()");
+      assert(await exec("!el('bookQuery').value && !el('matches').children.length && !CSS.highlights.has('found') && el('clearBookQuery').getClientRects().length===0 && document.activeElement===el('bookQuery')"));
       await exec(
         "el('semantic').click();el('bookQuery').value='چرا سطح آب دریا با حرکت ماه تغییر می‌کند؟';el('lookup').requestSubmit()",
       );

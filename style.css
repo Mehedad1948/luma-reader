@@ -2259,6 +2259,43 @@ footer :is(#prev, #next):is(:hover, :focus-visible) {
 #lookup button {
   padding: 10px;
 }
+.book-query-field {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+.book-query-field:focus-within {
+  border-color: var(--accent);
+}
+#sidebar #bookQuery {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+}
+#bookQuery::-webkit-search-cancel-button {
+  display: none;
+}
+#lookup #clearBookQuery {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  min-height: 28px;
+  margin-inline-end: 4px;
+  padding: 4px 7px;
+  border-radius: 7px;
+}
+#lookup #clearBookQuery:hover {
+  color: var(--fg);
+}
+#bookQuery:placeholder-shown + #clearBookQuery {
+  display: none;
+}
 #scope {
   width: auto !important;
   padding: 5px 10px !important;
@@ -3285,6 +3322,10 @@ footer :is(#prev, #next):is(:hover, :focus-visible) {
   margin: 6px 0;
 }
 #research .r-lead {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 280px;
   background-color: var(--tint);
   background-image: url('great-wave.jpg');
   background-position: center 16%;
