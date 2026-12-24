@@ -219,7 +219,7 @@ async function addBook(file, sample) {
   try {
     const title = doc.title?.trim() || file.name.replace(/\.[^.]+$/, '');
     let cover = doc.cover;
-    if (sample !== undefined) cover = artwork(sample, title);
+    if (sample !== undefined && format === 'EPUB') cover = artwork(sample, title);
     else if (doc.thumbnail) cover = await doc.thumbnail().catch(() => null);
     if (!cover) cover = artwork(books.length % 4, title);
     const book = {
@@ -1195,8 +1195,8 @@ if (!(await db.get('settings', 'initialized'))) {
   $('add').disabled = true;
   await document.fonts.load('750 54px Vazir', 'کتاب');
   try {
-    for (let i = 0; i < 4; i++) {
-      const file = i + (i === 3 ? '.pdf' : '.epub');
+    const samples = ['0.epub', '1.epub', '2.epub', '3.pdf'];
+    for (const [i, file] of samples.entries()) {
       const response = await fetch(file);
       if (!response.ok) throw Error();
       await addBook(new File([await response.blob()], file), i);

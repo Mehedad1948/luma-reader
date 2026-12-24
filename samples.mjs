@@ -1,6 +1,5 @@
 import JSZip from 'jszip';
-import { PDFDocument, rgb } from 'pdf-lib';
-import { writeFile } from 'node:fs/promises';
+import { copyFile, writeFile } from 'node:fs/promises';
 
 const stories = [
   [
@@ -112,37 +111,5 @@ export async function samples() {
     );
     await writeFile('dist/' + index + '.epub', await zip.generateAsync({ type: 'nodebuffer' }));
   }
-  const doc = await PDFDocument.create();
-  doc.setTitle('Tidal Notes');
-  doc.setAuthor('Luma Field Guides');
-  for (const [i, [heading, body]] of [
-    [
-      'The edge of the sea',
-      'Walk the same beach at sunrise on two consecutive days and the water may meet you in a different place. Look for a dark band of seaweed, driftwood and shells. This is the wrack line, a record of how far the water travelled.',
-    ],
-    [
-      'A moving clock',
-      'The pull of the Moon and the Sun shapes the tides. Many coasts have two high tides in a lunar day, which lasts about 24 hours and 50 minutes. Local geography changes their timing and height.',
-    ],
-    [
-      'A small observatory',
-      'Choose a fixed point above the shore. Sketch the edge of the water at the same hour over a week. Include the weather, the shape of the Moon and one permanent landmark in every drawing.',
-    ],
-  ].entries()) {
-    const page = doc.addPage([480, 640]);
-    const ink = rgb(0.07, 0.22, 0.28);
-    page.drawRectangle({ width: 480, height: 640, color: rgb(0.98, 0.96, 0.89) });
-    page.drawCircle({ x: 330, y: 460, size: 65, color: rgb(0.94, 0.48, 0.28) });
-    for (let n = 0; n < 16; n++)
-      page.drawLine({
-        start: { x: 45, y: 440 - n * 6 },
-        end: { x: 435, y: 460 - n * 8 },
-        color: ink,
-        thickness: 2,
-      });
-    page.drawText('TIDAL NOTES     /     0' + (i + 1), { x: 45, y: 574, size: 12, color: ink });
-    page.drawText(heading, { x: 45, y: 270, size: 31, color: ink });
-    page.drawText(body, { x: 45, y: 215, maxWidth: 380, lineHeight: 24, size: 16, color: ink });
-  }
-  await writeFile('dist/3.pdf', await doc.save());
+  await copyFile('Nic-dwa-razy.pdf', 'dist/3.pdf');
 }
