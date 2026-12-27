@@ -96,6 +96,21 @@ export function translationRequest(db, id, a) {
   if (!/^[a-f0-9]{64}$/.test(id)) invalid();
   const { part, op } = a;
   switch (op) {
+    case 'seedSample': {
+      if (!Array.isArray(a.pages) || a.pages.length > 100) invalid();
+      const seed = db.prepare(
+        'UPDATE translation_units SET fa=?,origin=?,revision=1,updated=? WHERE book=? AND part=? AND seq=? AND fa IS NULL',
+      );
+      for (const page of a.pages) {
+        register(db, id, page);
+        if (!Array.isArray(page.translations) || page.translations.length !== page.texts.length) invalid();
+        for (const [seq, text] of page.translations.entries()) {
+          if (!validText(text, 20000) || !text.trim()) invalid();
+          seed.run(text.trim(), 'ترجمهٔ نمونه', Date.now(), id, page.part, seq);
+        }
+      }
+      return;
+    }
     case 'register':
       if (a.forAgent && !canTranslate(db, id)) throw Error('Private.');
       register(db, id, a);

@@ -1,6 +1,7 @@
 import { setupQuoteImage } from './quote-image.js';
 import { setupImages } from './image-viewer.js';
-import { translation } from './translation-source.js';
+import { pageSource, translation } from './translation-source.js';
+import samples from './sample-books.json';
 import { setupHighlights } from './highlights.js';
 import { setupReading } from './reading.js';
 import { setupBilingual } from './bilingual.js';
@@ -1216,22 +1217,40 @@ document.onkeydown = (e) => {
 };
 
 const research = setupResearch({ $, db, books, read, assistant, node, notify, fa, searchKey });
-if (!(await db.get('settings', 'initialized'))) {
+if (!(await db.get('settings', 'sampleTranslationsV1'))) {
   $('add').disabled = true;
-  await document.fonts.load('750 54px Vazir', 'کتاب');
   try {
-    const samples = ['The-Prophet.epub', 'Nic-dwa-razy.pdf'];
-    for (const [i, file] of samples.entries()) {
-      const response = await fetch(file);
-      if (!response.ok) throw Error();
-      await addBook(new File([await response.blob()], file), i);
+    if (!(await db.get('settings', 'initialized'))) {
+      await document.fonts.load('750 54px Vazir', 'کتاب');
+      for (const [i, { file }] of samples.entries()) {
+        const response = await fetch(file);
+        if (!response.ok) throw Error('Could not load sample ' + file);
+        await addBook(new File([await response.blob()], file), i);
+      }
+      await db.put('settings', true, 'initialized');
     }
-    await db.put('settings', true, 'initialized');
+    for (const { id, translations } of samples) {
+      const book = books.find((book) => book.id === id);
+      if (!book) continue;
+      const doc = await openDocument(await db.get('files', id), book.format);
+      try {
+        if (doc.labels.length !== translations.length) throw Error('Sample section count changed.');
+        const pages = [];
+        for (const [part, lines] of translations.entries()) {
+          pages.push({ ...await pageSource(book, doc, part), translations: lines });
+        }
+        await translation(id, 'seedSample', { pages });
+      } finally {
+        await doc.dispose();
+      }
+    }
+    await db.put('settings', true, 'sampleTranslationsV1');
   } catch (error) {
     notify('بارگذاری نمونه‌ها کامل نشد.');
     console.error(error);
+  } finally {
+    $('add').disabled = false;
   }
-  $('add').disabled = false;
 }
 draw();
 research.init();

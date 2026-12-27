@@ -103,8 +103,19 @@ app.once('browser-window-created', (_, win) => {
       await until("document.querySelectorAll('.card').length===2");
       assert(await exec("el('shelf').innerText.includes('Kahlil Gibran')"));
       await exec("el('resume').click()");
+      await until("el('page').querySelector('.tr-line')?.textContent === 'دربارهٔ عشق'");
+      assert.equal(await exec("el('page').querySelectorAll('.tr-line:not(.untranslated)').length"), 5);
+      await exec("el('languageMode').value='source';el('languageMode').dispatchEvent(new Event('change'))");
       await until("document.querySelector('#page article[lang=en]')?.textContent.includes('For love is sufficient unto love.')");
       await snap('gibran');
+      await exec("el('back').click()");
+      await exec("[...document.querySelectorAll('.book')].find(b=>b.title.includes('Nic dwa razy')).click()");
+      await until("el('page').querySelector('.tr-line')?.textContent.includes('ویسواوا شیمبورسکا')");
+      const { id: samplePdf } = require('./sample-books.json').find(({ file }) => file.endsWith('.pdf'));
+      const pdfTranslations = await exec(`window.luma.index({ action:'translation', op:'progress', id:${JSON.stringify(samplePdf)} })`);
+      assert.deepEqual(pdfTranslations.value, [0, 1, 2].map((part) => ({ part, done: 1, total: 1 })));
+      await exec("el('languageMode').value='source';el('languageMode').dispatchEvent(new Event('change'))");
+      await until("!!document.querySelector('.pdf canvas')");
       await exec("el('back').click()");
       await importBooks([path.resolve('test/fixtures/pines.epub')]);
       await until("!el('add').disabled && document.querySelectorAll('.card').length===3");
@@ -858,6 +869,16 @@ app.once('browser-window-created', (_, win) => {
       await until(
         "[...(CSS.highlights.get('found') || [])].some(range => range.startContainer.parentElement.closest('.textLayer')?.textContent.includes('szkole'))",
       );
+      // Exercise the existing fallback and generation flow with an untranslated PDF page.
+      const { DatabaseSync } = require('node:sqlite');
+      const sampleDb = new DatabaseSync(path.join(profile, 'research-e5-v1.sqlite'));
+      try {
+        sampleDb.prepare(
+          "UPDATE translation_units SET fa=NULL,origin=NULL,revision=0,updated=NULL WHERE book=? AND part=1",
+        ).run(samplePdf);
+      } finally {
+        sampleDb.close();
+      }
       console.log(
         'Research, persistence, multi-book retrieval, grounded Q&A, MCP stdio, grants and revocation passed.',
       );
@@ -868,8 +889,8 @@ app.once('browser-window-created', (_, win) => {
       await until("!!document.querySelector('#page article .tr-line.untranslated')");
       const sourceStyle = () => exec(`
         (() => {
-          const article = document.querySelector('#page article');
-          const line = article.querySelector('p .tr-line.untranslated');
+          const line = document.querySelector('#page article p .tr-line.untranslated');
+          const article = line.closest('article');
           const style = getComputedStyle(line);
           return [line.lang, style.direction, style.color === getComputedStyle(article).color];
         })()

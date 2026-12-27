@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, safeStorage, shell, Menu, clipboard, Clipb
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readFile, writeFile, rename, rm } from 'node:fs/promises';
+import { startWindowsUpdates } from './updates';
 
 const services = new Map([
   [
@@ -282,6 +283,7 @@ else {
       }
     }
     createWindow();
+    startWindowsUpdates();
     app.on('activate', () => {
       if (!BrowserWindow.getAllWindows().length) createWindow();
     });

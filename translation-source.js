@@ -45,7 +45,7 @@ export async function translation(id, op, request = {}) {
   return result.value;
 }
 
-export async function preparePage(book, doc, part, forAgent = false, groups, signal) {
+export async function pageSource(book, doc, part, groups, signal) {
   const range = await doc.chapter?.(part);
   signal?.throwIfAborted();
   const texts = groups
@@ -55,14 +55,19 @@ export async function preparePage(book, doc, part, forAgent = false, groups, sig
       : epubGroups(await doc.section(part, false)).flatMap((g) => g.texts);
   signal?.throwIfAborted();
   const label = doc.labels[part].slice(0, 2048);
-  await translation(book.id, 'register', {
+  return {
     part,
     texts,
     label,
     chapter: (range?.label || label).slice(0, 2048),
     first: range?.start ?? part,
-    forAgent,
-  });
+  };
+}
+
+export async function preparePage(book, doc, part, forAgent = false, groups, signal) {
+  const page = await pageSource(book, doc, part, groups, signal);
+  signal?.throwIfAborted();
+  await translation(book.id, 'register', { ...page, forAgent });
 }
 
 export async function readPage(book, doc, part, groups, signal) {

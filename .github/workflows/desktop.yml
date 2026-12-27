@@ -27,4 +27,6 @@ jobs:
           path: |
             out/make/**/*.exe
             out/make/**/*.dmg
+            out/make/squirrel.windows/x64/RELEASES
+            out/make/squirrel.windows/x64/*-full.nupkg
           if-no-files-found: error
