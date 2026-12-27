@@ -165,6 +165,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     const text = $('answer').value;
     $('answer').hidden = !summary || !editing;
     $('translatePane').hidden = summary;
+    $('translationModes').hidden = summary;
     $('readingSummary').hidden = !summary || editing || !text;
     $('actions').hidden = editing || (mcp && !text);
     $('editActions').hidden = !editing;
@@ -179,7 +180,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
     $('generate').hidden = mcp;
     $('openSummaries').hidden = !summary || editing || running;
     $('generate').classList.toggle('primary', !summary || running || !text || !!partial);
-    $('copy').hidden = $('export').hidden = summary && (running || !text);
+    $('copy').hidden = $('export').hidden = running || !text;
     if (summary) {
       displayComposer();
       if (mcp) $('summaryComposer').hidden = $('summaryState').hidden = true;
@@ -688,6 +689,7 @@ export function setupAI($, db, notify, current, showSummaries, onSummary, showTr
   };
   assistant.querySelector('.close').onclick = closeAssistant;
   $('generate').onclick = async () => {
+    if ($('generate').hidden) return;
     if (task === 'summary' && summaryMode === 'mcp') return;
     if (running) return stop();
     if (translator.busy) return translator.cancel();

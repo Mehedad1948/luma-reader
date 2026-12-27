@@ -45,13 +45,15 @@ export async function translation(id, op, request = {}) {
   return result.value;
 }
 
-export async function preparePage(book, doc, part, forAgent = false, groups) {
+export async function preparePage(book, doc, part, forAgent = false, groups, signal) {
   const range = await doc.chapter?.(part);
+  signal?.throwIfAborted();
   const texts = groups
     ? groups.flatMap((g) => g.texts)
     : book.format === 'PDF'
       ? splitUnit(await doc.text(part))
       : epubGroups(await doc.section(part, false)).flatMap((g) => g.texts);
+  signal?.throwIfAborted();
   const label = doc.labels[part].slice(0, 2048);
   await translation(book.id, 'register', {
     part,
@@ -63,8 +65,9 @@ export async function preparePage(book, doc, part, forAgent = false, groups) {
   });
 }
 
-export async function readPage(book, doc, part, groups) {
-  await preparePage(book, doc, part, false, groups);
+export async function readPage(book, doc, part, groups, signal) {
+  await preparePage(book, doc, part, false, groups, signal);
+  signal?.throwIfAborted();
   return translation(book.id, 'read', { part });
 }
 // Legacy exports use one-based EPUB body element numbers, including gaps for media.

@@ -1,6 +1,6 @@
 import { epubGroups, readPage, translation } from './translation-source.js';
 
-export function setupBilingual({ $, node, current, render, notify, fa }) {
+export function setupBilingual({ $, node, current, render, refreshPdfPart, notify, fa }) {
   let signature = '',
     editing = null;
   const mode = $('languageMode');
@@ -43,7 +43,10 @@ export function setupBilingual({ $, node, current, render, notify, fa }) {
         entries: [{ unitId: unit.unitId, revision: unit.revision, translation: value }],
       });
       $('translationEdit').close();
-      if (current().active === book && book.position === part) await render(part, book.offset);
+      if (current().active === book) {
+        if (book.format === 'PDF') refreshPdfPart(part);
+        else if (book.position === part) await render(part, book.offset);
+      }
       notify('ترجمه روی همین کتاب ذخیره شد.');
     } catch (error) {
       notify(error.message);
@@ -66,13 +69,14 @@ export function setupBilingual({ $, node, current, render, notify, fa }) {
       const actions = node('span', 'tr-actions');
       const complete = rows.every((r) => r.translation);
       for (const row of rows) {
+        const showSource = !row.translation && !(pdf && language === 'both');
         const line = node(
           'span',
           row.translation ? 'tr-line' : 'tr-line untranslated',
-          row.translation || row.source,
+          row.translation || (showSource ? row.source : 'این بند هنوز ترجمه نشده است.'),
         );
-        line.lang = row.translation ? 'fa' : root.lang || 'en';
-        line.dir = row.translation ? 'rtl' : 'auto';
+        line.lang = showSource ? root.lang || 'en' : 'fa';
+        line.dir = showSource ? 'auto' : 'rtl';
         line.dataset.unit = row.unitId;
         translated.append(line, ' ');
         const label =
@@ -102,23 +106,27 @@ export function setupBilingual({ $, node, current, render, notify, fa }) {
       : book.language || (rows.some((r) => r.translation) ? 'fa' : 'source');
     return { language, rows };
   }
-  async function page(book, source, part, width, originalOnly, preferred) {
+  async function page(book, source, part, width, originalOnly, preferred, signal) {
     const pdf = book.format === 'PDF';
     let { language, rows } = preferred || (await preference(book, part, originalOnly));
     const original = language === 'source';
     let root;
-    if (!pdf || original || language === 'both') root = await source.section(part, width);
+    const section = () => source.section(part, width, { signal });
+    if (!pdf || original || language === 'both') root = await section();
     if (!original) {
       const article = pdf ? node('article') : root;
       const groups = pdf ? null : epubGroups(article);
       try {
-        rows = await readPage(book, source, part, groups);
+        signal?.throwIfAborted();
+        rows = await readPage(book, source, part, groups, signal);
       } catch (error) {
-        notify(error.message);
-        return { root: root || (await source.section(part, width)), language: 'source', rows: [] };
+        signal?.throwIfAborted();
+        if (!pdf) notify(error.message);
+        return { root: root || (await section()), language: 'source', rows: [] };
       }
+      signal?.throwIfAborted();
       if (!rows.length) {
-        if (!root) root = await source.section(part, width);
+        if (!root) root = await section();
         return { root, language: 'source', rows };
       }
       if (pdf) {

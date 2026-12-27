@@ -150,7 +150,7 @@ export function setupHighlights({
     if (!root?.contains(ancestor)) return;
     const parts = indexFor(root).selected(range);
     if (!parts.length) return;
-    const text = root.querySelector('.translated-page')
+    const text = root.matches('.translated-page') || root.querySelector('.translated-page')
       ? parts.map((p) => p.text).join('\n')
       : sel.toString();
     return { part, parts, text };

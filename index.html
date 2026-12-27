@@ -594,6 +594,10 @@
         <button class="close" title="بستن"><i data-icon="X"></i></button>
       </header>
       <section>
+        <div id="translationModes" class="assistant-modes" role="group" aria-label="روش ترجمه" hidden>
+          <button type="button" id="translationAI" aria-pressed="true">هوش مصنوعی</button>
+          <button type="button" id="translationMCP" aria-pressed="false">ایجنت MCP</button>
+        </div>
         <div class="row" id="providerRow">
           <select class="providers" id="engine" aria-label="سرویس"></select
           ><button id="configure"><i data-icon="Settings"></i>مدیریت کلید</button>
@@ -608,36 +612,30 @@
               <option value="range">بازهٔ صفحات</option></select
             ><select id="trEnd" aria-label="پایان بازه" hidden></select>
           </div>
-          <div class="row tr-meta">
-            <strong id="translationStatus" role="status"></strong
-            ><button class="tint" id="readTranslation">مطالعهٔ فارسی</button>
-          </div>
+          <strong id="translationStatus" class="tr-meta" role="status"></strong>
           <div id="translationProgress" class="translation-progress" hidden>
             <div class="translation-progress-heading"><span class="translation-spinner" aria-hidden="true"></span><strong>ترجمه در حال انجام است</strong><span id="translationPercent"></span></div>
             <progress id="translationBar" max="100" aria-label="پیشرفت ترجمه"></progress>
             <small id="translationProgressDetail">در حال آماده‌سازی متن…</small>
           </div>
-          <details id="mcpTranslation" class="mcp-translation">
-            <summary>
-              <i data-icon="Cable" aria-hidden="true"></i>
-              ترجمه با ایجنت خودتان
-              <i data-icon="ChevronDown" class="mcp-translation-chevron" aria-hidden="true"></i>
-            </summary>
-            <div class="mcp-translation-body">
-              <div class="mcp-translation-intro">
-                <label for="mcpTranslationPrompt">پرامپت ترجمه <bdi id="mcpTranslationScope"></bdi></label>
-                <p id="mcpTranslationHint">پرامپت را در گفت‌وگو با ایجنتِ متصل به لوما جای‌گذاری کنید.</p>
-              </div>
-              <textarea id="mcpTranslationPrompt" rows="3" readonly></textarea>
-              <div class="mcp-translation-actions">
-                <button type="button" class="primary" id="copyMcpTranslation" aria-describedby="mcpTranslationHint" disabled>
-                  <i data-icon="Copy" aria-hidden="true"></i> کپی پرامپت
-                </button>
-                <span id="mcpTranslationFeedback" role="status"></span>
-                <button type="button" class="link" id="openMcpTranslationSettings">تنظیمات MCP</button>
-              </div>
+          <div id="mcpTranslation" class="mcp-translation" hidden>
+            <p id="mcpTranslationAccess" role="alert" hidden>
+              <i data-icon="DangerTriangle" aria-hidden="true"></i>
+              <span id="mcpTranslationAccessText"></span>
+            </p>
+            <div class="mcp-translation-intro">
+              <label for="mcpTranslationPrompt">پرامپت ترجمه <bdi id="mcpTranslationScope"></bdi></label>
+              <p id="mcpTranslationHint">پرامپت را در گفت‌وگو با ایجنتِ متصل به لوما جای‌گذاری کنید.</p>
             </div>
-          </details>
+            <textarea id="mcpTranslationPrompt" rows="3" readonly></textarea>
+            <div class="mcp-translation-actions">
+              <button type="button" class="primary" id="copyMcpTranslation" aria-describedby="mcpTranslationHint" disabled>
+                <i data-icon="Copy" aria-hidden="true"></i> کپی پرامپت
+              </button>
+              <span id="mcpTranslationFeedback" role="status"></span>
+              <button type="button" class="link" id="openMcpTranslationSettings">تنظیمات MCP</button>
+            </div>
+          </div>
           <details id="termsPanel">
             <summary>واژه‌نامه و شیوهٔ ترجمهٔ این کتاب</summary>
             <p class="hint">
@@ -656,13 +654,12 @@
           <details id="oldTranslation" hidden>
             <summary>پیش‌نویس‌های نسخهٔ قبلی</summary>
             <p class="hint">
-              متن قدیمی شمارهٔ بند ندارد. برای انتقال آن، «ترجمهٔ دستی» را بزنید و ترجمه را در بند مربوط ذخیره
-              کنید.
+              متن قدیمی شمارهٔ بند ندارد. برای انتقال آن، در صفحهٔ مطالعه زبان «دوزبانه» را انتخاب کنید و ترجمه را در بند مربوط ذخیره کنید.
             </p>
             <div dir="auto" id="oldText"></div>
           </details>
         </div>
-        <div id="summaryModes" role="group" aria-label="روش خلاصه‌سازی" hidden>
+        <div id="summaryModes" class="assistant-modes" role="group" aria-label="روش خلاصه‌سازی" hidden>
           <button id="summaryAI" aria-pressed="true">هوش مصنوعی</button>
           <button id="summaryMCP" aria-pressed="false">ایجنت MCP</button>
         </div>

@@ -1,7 +1,6 @@
 import { build } from 'esbuild';
 import { cp, readFile, writeFile } from 'node:fs/promises';
 import './model.mjs';
-import { samples } from './samples.mjs';
 
 await build({
   entryPoints: ['app.js'],
@@ -70,7 +69,7 @@ for (const name of [
 }
 licenses += '@solar-icons/js third-party notices\n' + await readFile('node_modules/@solar-icons/js/LICENSE-THIRD-PARTY', 'utf8') + '\n\n';
 await writeFile('dist/NOTICES.txt', licenses);
-await samples();
+for (const file of ['The-Prophet.epub', 'Nic-dwa-razy.pdf']) await cp(file, 'dist/' + file);
 const { version } = JSON.parse(await readFile('package.json', 'utf8'));
 await build({
   entryPoints: ['bridge.js', 'index-worker.js', 'server.js'],

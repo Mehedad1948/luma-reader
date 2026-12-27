@@ -72,6 +72,19 @@ app.once('browser-window-created', (_, win) => {
       console.log(await exec("document.body.innerText.slice(0,350)+' '+el('page').innerHTML.slice(0,200)"));
       throw Error('Timed out: ' + js);
     }
+    async function importBooks(files) {
+      wc.debugger.attach('1.3');
+      const { root } = await wc.debugger.sendCommand('DOM.getDocument');
+      const { nodeId } = await wc.debugger.sendCommand('DOM.querySelector', {
+        nodeId: root.nodeId,
+        selector: '#files',
+      });
+      await wc.debugger.sendCommand('DOM.setFileInputFiles', {
+        nodeId,
+        files,
+      });
+      wc.debugger.detach();
+    }
     const snap = async (name) => {
       try {
         await delay(300);
@@ -87,7 +100,14 @@ app.once('browser-window-created', (_, win) => {
       console.log('loaded');
       await delay(2100);
       await snap('shelf');
-      await until("document.querySelectorAll('.card').length===4");
+      await until("document.querySelectorAll('.card').length===2");
+      assert(await exec("el('shelf').innerText.includes('Kahlil Gibran')"));
+      await exec("el('resume').click()");
+      await until("document.querySelector('#page article[lang=en]')?.textContent.includes('For love is sufficient unto love.')");
+      await snap('gibran');
+      await exec("el('back').click()");
+      await importBooks([path.resolve('test/fixtures/pines.epub')]);
+      await until("!el('add').disabled && document.querySelectorAll('.card').length===3");
       await exec(`window.pickFormat=format=>el('formatFilters').querySelector('[data-format="'+format+'"]').click();
         pickFormat('PDF')`);
       assert(await exec("!el('hero').hidden && el('shelf').querySelectorAll('.book').length===1"));
@@ -99,7 +119,7 @@ app.once('browser-window-created', (_, win) => {
       await exec("pickFormat('all')");
       assert(await exec("el('query').value==='کاج' && el('shelf').querySelectorAll('.book').length===1"));
       await exec("el('query').value='';el('query').dispatchEvent(new Event('input'))");
-      assert(await exec("!el('hero').hidden && el('shelf').querySelectorAll('.book').length===4 && el('formatFilters').querySelector('[aria-pressed=true]').dataset.format==='all'"));
+      assert(await exec("!el('hero').hidden && el('shelf').querySelectorAll('.book').length===3 && el('formatFilters').querySelector('[aria-pressed=true]').dataset.format==='all'"));
       console.log(await exec("el('shelf').innerText"));
       await exec("document.querySelector('.card .more').click()");
       assert(await exec("el('panel').open && el('inside').children.length===3 && [...el('inside').children].every(button=>button.matches('button') && button.querySelector('svg'))"));
@@ -107,7 +127,7 @@ app.once('browser-window-created', (_, win) => {
       assert(await exec("!el('settings').hidden && el('sourceFilter').value===document.querySelector('.card .book').title"));
       await exec("el('leaveSettings').click()");
       await until("el('settings').hidden && !el('shelfView').hidden");
-      await exec("el('resume').click()");
+      await exec("document.querySelector('.book[title*=کاج]').click()");
       await until("!!document.querySelector('#page article h1')");
       await exec("el('next').click()");
       await until("document.querySelector('#page article h1')?.textContent.includes('سنگ')");
@@ -283,33 +303,72 @@ app.once('browser-window-created', (_, win) => {
       await until("el('settings').hidden && el('assistant').open");
       await until("!el('generate').disabled && el('generate').textContent.includes('شروع')");
       const readPrompt = () => exec("el('mcpTranslationPrompt').value");
+      assert(await exec("['AI','MCP'].every(mode => el('translation'+mode).textContent === el('summary'+mode).textContent)"));
       const firstPrompt = await readPrompt();
-      assert.match(firstPrompt, /bookId: [a-f0-9]{64}/);
-      assert.match(firstPrompt, /get_translation_units.*missingOnly=true/);
+      assert.match(firstPrompt, /^با ابزارهای MCP لوما، بندهای ترجمه‌نشدهٔ /);
+      assert.match(firstPrompt, /را به فارسی ترجمه کن و در لوما ذخیره کن\./);
+      assert.match(firstPrompt, /\nبخش \d+ \| bookId: [a-f0-9]{16}$/);
+      assert.doesNotMatch(firstPrompt, /\?{2,}/);
+      assert.doesNotMatch(firstPrompt, /get_translation_units|save_translations|missingOnly/);
       let copiedPrompt;
       const writeText = clipboard.writeText;
       clipboard.writeText = async (text) => { copiedPrompt = text; };
       try {
-        await exec("el('mcpTranslation').open=true;el('copyMcpTranslation').click()");
+        assert(await exec("!el('readTranslation') && el('mcpTranslation').hidden && !el('providerRow').hidden"));
+        await snap('translation-model');
+        await exec("el('translationMCP').click()");
+        assert(await exec("!el('mcpTranslation').hidden && el('providerRow').hidden && el('generate').hidden && el('notice').hidden"));
+        await until("!el('mcpTranslationAccess').hidden && el('mcpTranslationAccess').textContent.includes('خاموش است')");
+        assert.equal(await exec("el('mcpTranslationAccess').querySelector('svg')?.getAttribute('aria-hidden')"), 'true');
+        assert(await exec(`(() => {
+          const style = getComputedStyle(el('mcpTranslationAccess'));
+          return parseFloat(style.borderInlineStartWidth) > parseFloat(style.borderInlineEndWidth);
+        })()`));
+        await snap('translation-agent');
+        await exec(`(async () => {
+          const db = await new Promise(resolve => {
+            const request = indexedDB.open('luma');
+            request.onsuccess = () => resolve(request.result);
+          });
+          const books = await new Promise(resolve => {
+            const request = db.transaction('books').objectStore('books').getAll();
+            request.onsuccess = () => resolve(request.result);
+          });
+          db.close();
+          const { id, title, author, format, count } = books.find(book =>
+            el('mcpTranslationPrompt').value.endsWith(book.id.slice(0, 16)));
+          window.promptBookId = id;
+          await window.luma.index({ action: 'add', id, title, author, format, total: count });
+          await window.luma.index({ action: 'settings', key: 'enabled', value: true });
+          await window.luma.index({ action: 'grant', id, key: 'shared', value: true });
+          await window.luma.index({ action: 'grant', id, key: 'translations', value: true });
+        })()`);
+        await exec("el('copyMcpTranslation').click()");
         await until("el('mcpTranslationFeedback').textContent === 'پرامپت کپی شد.'");
+        assert(await exec("el('mcpTranslationAccess').hidden"));
         assert.equal(copiedPrompt, firstPrompt);
       } finally {
         clipboard.writeText = writeText;
+        await exec(`(async () => {
+          if (!window.promptBookId) return;
+          await window.luma.index({ action: 'remove', id: window.promptBookId });
+          await window.luma.index({ action: 'settings', key: 'enabled', value: false });
+        })()`);
       }
       await exec("window.firstPart=el('part').selectedIndex;el('part').selectedIndex=(firstPart+1)%el('part').options.length;el('part').dispatchEvent(new Event('change'))");
       await until("!el('copyMcpTranslation').disabled");
       assert.notEqual(await readPrompt(), firstPrompt);
-      await exec("el('mcpTranslation').open=false;el('part').selectedIndex=firstPart;el('part').dispatchEvent(new Event('change'))");
+      await exec("el('translationAI').click();el('part').selectedIndex=firstPart;el('part').dispatchEvent(new Event('change'))");
+      assert(await exec("!el('generate').hidden && !el('providerRow').hidden && el('mcpTranslation').hidden"));
       await until("!el('generate').disabled");
       assert.equal(await readPrompt(), firstPrompt);
       console.log('MCP translation prompt scope and clipboard passed.');
       await exec("el('terms').value='sun = خورشید';el('generate').click()");
       await until("el('answer').value.includes('آزمایشی') && !el('answer').disabled");
-      await until("!el('readTranslation').disabled");
       assert(await exec("!el('trCount') && el('assistant').contains(el('translationStatus'))"));
       assert(await exec("el('translationStatus').innerText.includes('۴ از ۴')"));
       await snap('translate');
-      await exec("el('readTranslation').click()");
+      await exec("el('assistant').querySelector('.close').click()");
       await until("!!document.querySelector('.tr-line') && el('languageMode').value==='fa'");
       assert(await exec("document.querySelector('h1 .tr-line').textContent.endsWith('1')"));
       await exec("document.querySelector('p .tr-action').click()");
@@ -525,19 +584,9 @@ app.once('browser-window-created', (_, win) => {
       fixture.setTitle('Fresh Import');
       const pdf = path.join(profile, 'new.pdf');
       fs.writeFileSync(pdf, await fixture.save());
-      wc.debugger.attach('1.3');
-      const { root } = await wc.debugger.sendCommand('DOM.getDocument');
-      const { nodeId } = await wc.debugger.sendCommand('DOM.querySelector', {
-        nodeId: root.nodeId,
-        selector: '#files',
-      });
-      await wc.debugger.sendCommand('DOM.setFileInputFiles', {
-        nodeId,
-        files: [pdf, path.resolve('dist/3.pdf'), ...(original ? [original] : [])],
-      });
-      wc.debugger.detach();
+      await importBooks([pdf, path.resolve('dist/Nic-dwa-razy.pdf'), ...(original ? [original] : [])]);
       await until(
-        "!el('add').disabled && document.querySelectorAll('.card').length===" + (original ? 6 : 5),
+        "!el('add').disabled && document.querySelectorAll('.card').length===" + (original ? 5 : 4),
       );
       console.log(await exec("el('toast').textContent"));
       await exec("[...document.querySelectorAll('.book')].find(b=>b.title==='Fresh Import').click()");
@@ -571,7 +620,7 @@ app.once('browser-window-created', (_, win) => {
         const legacy = process.argv.find((arg) => arg.endsWith('02-introduction.fa.txt'));
         if (legacy) {
           await exec("el('ai').click();window.confirm=()=>true;true");
-          await until("el('assistant').open && !el('readTranslation').disabled");
+          await until("el('assistant').open && !el('assistant').querySelector('section').inert");
           wc.debugger.attach('1.3');
           const start = await wc.debugger.sendCommand('DOM.getDocument');
           const target = await wc.debugger.sendCommand('DOM.querySelector', {
@@ -585,7 +634,7 @@ app.once('browser-window-created', (_, win) => {
           wc.debugger.detach();
           await until("el('job').textContent.includes('وارد شد')");
           console.log('Legacy translation:', await exec("el('translationStatus').textContent"));
-          await exec("el('readTranslation').click()");
+          await exec("el('assistant').querySelector('.close').click()");
           await until(
             "document.querySelector('.translated-page')?.innerText.includes('فلسفه علم سنجش ارزش‌هاست')",
           );
@@ -655,7 +704,7 @@ app.once('browser-window-created', (_, win) => {
       assert.equal(await exec("document.querySelectorAll('.rows .card').length"), 1);
       wc.reload();
       await delay(1100);
-      await until("document.querySelectorAll('.card').length===" + (original ? 6 : 5));
+      await until("document.querySelectorAll('.card').length===" + (original ? 5 : 4));
       await exec(
         "window.el=id=>document.getElementById(id);[...document.querySelectorAll('.book')].find(b=>b.title.includes('کاج')).click()",
       );
@@ -701,7 +750,11 @@ app.once('browser-window-created', (_, win) => {
       const units = (await tool('get_translation_units', { bookId, section: 1 })).structuredContent.results
         .units;
       const agentEntry = { unitId: units[0].unitId, translation: 'ترجمهٔ ایجنت' };
-      const submit = (entries) => tool('save_translations', { bookId, section: 1, entries });
+      const shortId = bookId.slice(0, 16);
+      const batch = (await tool('get_translation_units', { bookId: shortId, section: 1, missingOnly: true })).structuredContent.results;
+      assert.match(batch.guidance, /glossary/);
+      assert(batch.units.some(unit => unit.unitId === agentEntry.unitId));
+      const submit = (entries) => tool('save_translations', { bookId: shortId, section: 1, entries });
       assert(
         (await submit([agentEntry, { unitId: translated.units[0].unitId, translation: 'خطا' }])).isError,
       );
@@ -808,6 +861,9 @@ app.once('browser-window-created', (_, win) => {
       console.log(
         'Research, persistence, multi-book retrieval, grounded Q&A, MCP stdio, grants and revocation passed.',
       );
+      await exec(`window.pdfPage = part => document.querySelector('[data-pdf-page="' + part + '"]');
+        window.currentPdf = () => pdfPage(el('chapters').querySelector('[aria-current]')?.dataset.part);
+        true;`);
       await exec("el('languageMode').value='fa';el('languageMode').dispatchEvent(new Event('change'))");
       await until("!!document.querySelector('#page article .tr-line.untranslated')");
       const sourceStyle = () => exec(`
@@ -819,15 +875,26 @@ app.once('browser-window-created', (_, win) => {
         })()
       `);
       assert.deepEqual(await sourceStyle(), ['en', 'ltr', true]);
+      await exec("el('languageMode').value='both';el('languageMode').dispatchEvent(new Event('change'))");
+      await until("document.querySelector('.pdf-bilingual .tr-line.untranslated')?.textContent === 'این بند هنوز ترجمه نشده است.'");
+      await until("pdfPage(2)?.querySelector('.pdf-bilingual .tr-line') && !!pdfPage(1)?.querySelector('.pdf-bilingual canvas')");
+      await exec("window.scrollPdfTo = part => { el('viewport').scrollTop = pdfPage(part).offsetTop; };scrollPdfTo(2)");
+      await until("currentPdf() === pdfPage(2) && el('where').title.includes('۳ از ۳') && el('languageMode').value === 'both'");
+      await exec("el('languageMode').value='fa';el('languageMode').dispatchEvent(new Event('change'))");
+      await until("!!pdfPage(2)?.querySelector('.translated-page .tr-line') && !pdfPage(2).querySelector('.pdf')");
+      await until("!!pdfPage(1)?.querySelector('.translated-page .tr-line')");
+      await exec("scrollPdfTo(1)");
+      await until("currentPdf() === pdfPage(1) && el('where').title.includes('۲ از ۳') && el('languageMode').value === 'fa'");
+      assert(await exec("!pdfPage(1).querySelector('.pdf') && !!pdfPage(2)?.querySelector('.translated-page')"));
       await exec("el('ai').click()");
       await until("el('assistant').open && !el('generate').disabled");
       await exec("el('generate').click()");
-      await until("el('answer').value.includes('آزمایشی')&&!el('readTranslation').disabled");
-      await exec("el('readTranslation').click()");
-      await until("document.querySelector('.translated-page') && !document.querySelector('.pdf')");
+      await until("el('answer').value.includes('آزمایشی')");
+      await exec("el('assistant').querySelector('.close').click()");
+      await until("currentPdf()?.querySelector('.translated-page') && !currentPdf().querySelector('.pdf')");
       await exec("el('languageMode').value='both';el('languageMode').dispatchEvent(new Event('change'))");
       await until(
-        "!!document.querySelector('.pdf-bilingual .pdf') && !!document.querySelector('.tr-line')",
+        "!!currentPdf()?.querySelector('.pdf-bilingual .pdf') && !!currentPdf()?.querySelector('.tr-line:not(.untranslated)')",
       );
       await snap('pdfTranslation');
       await exec(
@@ -851,7 +918,7 @@ app.once('browser-window-created', (_, win) => {
       malformed = false;
       await exec("el('generate').click()");
       await until("el('generate').disabled && el('generate').textContent.includes('کامل')");
-      await exec("el('readTranslation').click()");
+      await exec("el('assistant').querySelector('.close').click()");
       await until("document.querySelector('p .tr-line')?.textContent.includes('آزمایشی')");
       assert.equal(await exec("document.querySelector('h1 .tr-line').textContent"), 'ترجمهٔ ایجنت');
       console.log('Malformed responses were rejected. API resumed without overwriting MCP content.');

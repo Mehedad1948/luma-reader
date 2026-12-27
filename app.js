@@ -23,6 +23,7 @@ import { LibraryLinearIcon as Library } from '@solar-icons/js/linear/library';
 import { Book2LinearIcon as BookOpen } from '@solar-icons/js/linear/book-2';
 import { HeartLinearIcon as Heart } from '@solar-icons/js/linear/heart';
 import { CheckCircleLinearIcon as CircleCheck } from '@solar-icons/js/linear/check-circle';
+import { DangerTriangleLinearIcon as DangerTriangle } from '@solar-icons/js/linear/danger-triangle';
 import { FileTextLinearIcon as FileText } from '@solar-icons/js/linear/file-text';
 import { StarsLinearIcon as Sparkles } from '@solar-icons/js/linear/stars';
 import { MoonLinearIcon as Moon } from '@solar-icons/js/linear/moon';
@@ -67,6 +68,7 @@ const icons = {
   BookOpenIcon: BookOpen,
   HeartIcon: Heart,
   CircleCheckIcon: CircleCheck,
+  DangerTriangleIcon: DangerTriangle,
   FileTextIcon: FileText,
   SparklesIcon: Sparkles,
   MoonIcon: Moon,
@@ -167,7 +169,10 @@ const searchKey = (str) =>
 function save(book) {
   return db.put('books', book, book.id).catch(() => notify('ذخیرهٔ تغییرات ممکن نشد.'));
 }
-const bilingual = setupBilingual({ $, node, current: () => ({ source, active, summary: summaryEntry }), render, notify, fa });
+const bilingual = setupBilingual({
+  $, node, current: () => ({ source, active, summary: summaryEntry }), render, notify, fa,
+  refreshPdfPart: (part) => pdfScroll?.invalidate(part),
+});
 const assistant = setupAI(
   $,
   db,
@@ -219,8 +224,7 @@ async function addBook(file, sample) {
   try {
     const title = doc.title?.trim() || file.name.replace(/\.[^.]+$/, '');
     let cover = doc.cover;
-    if (sample !== undefined && format === 'EPUB') cover = artwork(sample, title);
-    else if (doc.thumbnail) cover = await doc.thumbnail().catch(() => null);
+    if (doc.thumbnail) cover = await doc.thumbnail().catch(() => null);
     if (!cover) cover = artwork(books.length % 4, title);
     const book = {
       id,
@@ -528,6 +532,7 @@ function draw() {
 
 const view = $('viewport');
 let pdfScroll;
+const pdfRows = new WeakMap();
 let chapterRanges = [];
 const reading = setupReading({ $, current: () => active, continuous: () => pdfScroll, render, fa });
 const footerToggle = $('footerToggle');
@@ -646,8 +651,13 @@ function syncPdfPosition() {
   if (index !== active.position) {
     CSS.highlights.delete('found');
     showPosition(index);
+    showPdfLanguage(index);
   }
   active.offset = pdfScroll.span(index) ? pdfScroll.fraction(index) : 0;
+}
+function showPdfLanguage(index) {
+  const rows = pdfRows.get(pdfScroll.rendered.get(index)) ?? [];
+  bilingual.show({ language: pdfScroll.language, rows });
 }
 function clearPdfScroll() {
   const previous = pdfScroll;
@@ -707,28 +717,42 @@ async function render(index, offset = 0, fragment = '', originalOnly = false) {
   $('page').style.setProperty('--size', size + 'px');
   view.style.setProperty('--size', size + 'px');
   try {
-    const width = Math.max(1, Math.round(Math.min(800, view.clientWidth - 48) * zoom));
     const page = $('page');
-    const pdf = active.format === 'PDF';
-    const preferred = pdf ? await bilingual.preference(active, index, originalOnly) : undefined;
-    if (id !== renderId) return;
-    const displayed = preferred?.language === 'source'
-      ? preferred
-      : await bilingual.page(active, source, index, width, originalOnly, preferred);
-    if (id !== renderId) return;
-    bilingual.show(displayed);
-    if (pdf && displayed.language === 'source') {
-      pdfScroll ??= createPdfScroll({
-        source, view, page,
-        onPagesChanged: () => {
-          if (pdfScroll) highlights.paint();
-        },
-      });
-      await pdfScroll.go(index, offset, width, legacyOffset, displayed.root);
+    if (active.format === 'PDF') {
+      const book = active;
+      const documentSource = source;
+      const language = (originalOnly ? 'source' : book.language || pdfScroll?.language)
+        || (await bilingual.preference(book, index, false)).language;
       if (id !== renderId) return;
+      const width = Math.max(1, Math.round(Math.min(800, view.clientWidth - 48) * (language === 'fa' ? 1 : zoom)));
+      if (pdfScroll?.language !== language) {
+        clearPdfScroll();
+        pdfScroll = createPdfScroll({
+          labels: documentSource.labels, language, view, page,
+          loadPage: async (part, pageWidth, signal) => {
+            const preferred = language === 'source'
+              ? await bilingual.preference(book, part, true)
+              : { language, rows: [] };
+            signal.throwIfAborted();
+            const displayed = await bilingual.page(book, documentSource, part, pageWidth, false, preferred, signal);
+            pdfRows.set(displayed.root, displayed.rows);
+            return displayed.root;
+          },
+          onPagesChanged: (part) => {
+            if (!pdfScroll) return;
+            if (part === active.position) showPdfLanguage(part);
+            highlights.paint();
+          },
+        });
+      }
+      await pdfScroll.go(index, offset, width, legacyOffset);
+      if (id !== renderId) return;
+      showPdfLanguage(index);
       highlights.paint();
     } else {
-      clearPdfScroll();
+      const displayed = await bilingual.page(active, source, index, undefined, originalOnly);
+      if (id !== renderId) return;
+      bilingual.show(displayed);
       page.replaceChildren(displayed.root);
       await Promise.allSettled([
         document.fonts.ready,
@@ -949,7 +973,7 @@ function resizeSidebar(width) {
 }
 function resizeReadingView(offset) {
   if (summaryEntry) return;
-  if (active.format === 'PDF') render(active.position, offset, '', !!pdfScroll);
+  if (active.format === 'PDF') render(active.position, offset, '', pdfScroll?.language === 'source');
   else view.scrollTop = offset * (view.scrollHeight - view.clientHeight);
 }
 function commitSidebarWidth(previousWidth, offset) {
@@ -1098,7 +1122,8 @@ $('smaller').onclick = $('larger').onclick = (e) => {
     localStorage.size = size = Math.max(14, Math.min(40, size + step * 2));
     $('page').style.setProperty('--size', size + 'px');
     view.style.setProperty('--size', size + 'px');
-    view.scrollTop = offset * (view.scrollHeight - view.clientHeight);
+    if (pdfScroll) pdfScroll.reflow(active.position, offset);
+    else view.scrollTop = offset * (view.scrollHeight - view.clientHeight);
   }
   showSize();
 };
@@ -1195,7 +1220,7 @@ if (!(await db.get('settings', 'initialized'))) {
   $('add').disabled = true;
   await document.fonts.load('750 54px Vazir', 'کتاب');
   try {
-    const samples = ['0.epub', '1.epub', '2.epub', '3.pdf'];
+    const samples = ['The-Prophet.epub', 'Nic-dwa-razy.pdf'];
     for (const [i, file] of samples.entries()) {
       const response = await fetch(file);
       if (!response.ok) throw Error();

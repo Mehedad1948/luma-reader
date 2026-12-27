@@ -76,6 +76,8 @@ export function setupSearch({ $, db, hasIndex, current, displayed, minScrollTop,
       }
       CSS.highlights.set('found', new Highlight(range));
       line.scrollIntoView({ block: 'center' });
+      const view = $('viewport');
+      view.scrollTop = Math.max(minScrollTop(), view.scrollTop);
       return;
     }
     const offsets = [];

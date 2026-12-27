@@ -104,11 +104,15 @@ export function setupReading({ $, current, continuous, render, fa }) {
     width.setAttribute('aria-valuetext', text);
   }
   function saveWidth() {
+    const pdf = continuous();
+    const index = current()?.position;
+    const offset = pdf?.span(index) ? pdf.fraction(index) : 0;
     const before = span() ? fraction() : 0;
     legacyPercent = 0;
     localStorage.columnWidthPx = width.value;
     applyWidth();
-    if (!continuous()) view.scrollTop = before * span();
+    if (pdf) pdf.reflow(index, offset);
+    else view.scrollTop = before * span();
   }
   new ResizeObserver(() => {
     if (legacyPercent && view.clientWidth) {

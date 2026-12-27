@@ -1,7 +1,9 @@
-export function createPdfScroll({ source, view, page, onPagesChanged }) {
+export function createPdfScroll({ labels, language, loadPage, view, page, onPagesChanged }) {
   const root = document.createElement('div');
   root.className = 'pdf-document';
-  const slots = source.labels.map((label, index) => {
+  const translated = language !== 'source';
+  root.classList.toggle('pdf-translated-document', translated);
+  const slots = labels.map((label, index) => {
     const slot = document.createElement('div');
     slot.className = 'pdf-slot';
     slot.dataset.pdfPage = index;
@@ -11,7 +13,6 @@ export function createPdfScroll({ source, view, page, onPagesChanged }) {
     return slot;
   });
   const last = slots.length - 1;
-  const ratios = new Map();
   const rendered = new Map();
   const pending = new Map();
   let width, frame, loading, disposed;
@@ -38,20 +39,21 @@ export function createPdfScroll({ source, view, page, onPagesChanged }) {
     view.scrollTop = top(index) + offset * span(index);
   }
   function resizeTail() {
-    root.style.setProperty('--pdf-viewport-height', view.clientHeight + 'px');
+    const height = Math.max(0, view.clientHeight - 75 - slots[last].offsetHeight);
+    root.style.paddingBottom = height + 'px';
   }
   function schedule() {
     if (!frame && !disposed) frame = requestAnimationFrame(update);
   }
-  function load(index, initial) {
-    if (rendered.has(index)) return;
+  function load(index, refresh = false) {
+    if (rendered.has(index) && !refresh) return;
     if (pending.has(index)) return pending.get(index).promise;
     const task = new AbortController();
     const promise = (async () => {
       const slot = slots[index];
       let content;
       try {
-        content = await (initial || source.section(index, width, { signal: task.signal }));
+        content = await loadPage(index, width, task.signal);
       } catch {
         if (task.signal.aborted) return;
         content = document.createElement('p');
@@ -64,18 +66,17 @@ export function createPdfScroll({ source, view, page, onPagesChanged }) {
       const anchorTop = top(anchor);
       const offset = span(anchor) ? fraction(anchor) : 0;
       const height = parseFloat(content.style.height);
-      if (height) {
+      if (height && !translated) {
         const ratio = height / width;
-        ratios.set(index, ratio);
         slot.style.setProperty('--pdf-ratio', ratio);
-        if (index === last) root.style.setProperty('--pdf-last-ratio', ratio);
       }
       slot.replaceChildren(content);
       rendered.set(index, content);
+      if (index === last) resizeTail();
       // Replacing an estimated height can move the page the reader is viewing.
       if (index < anchor) view.scrollTop = scrollTop + top(anchor) - anchorTop;
-      else if (index === anchor && height) seek(anchor, offset);
-      onPagesChanged();
+      else if (index === anchor && (height || translated)) seek(anchor, offset);
+      onPagesChanged(index);
     })().finally(() => {
       if (pending.get(index)?.task === task) pending.delete(index);
       schedule();
@@ -83,18 +84,20 @@ export function createPdfScroll({ source, view, page, onPagesChanged }) {
     pending.set(index, { task, promise });
     return promise;
   }
+  function unload(index) {
+    pending.get(index)?.task.abort();
+    pending.delete(index);
+    if (!rendered.delete(index)) return false;
+    const slot = slots[index];
+    if (translated) slot.style.setProperty('--pdf-height', slot.offsetHeight + 'px');
+    slot.replaceChildren();
+    return true;
+  }
   function prune(first, end) {
-    for (const [index, { task }] of pending) {
-      if (index >= first && index <= end) continue;
-      task.abort();
-      pending.delete(index);
-    }
     let changed = false;
-    for (const index of rendered.keys()) {
+    for (const index of new Set([...pending.keys(), ...rendered.keys()])) {
       if (index >= first && index <= end) continue;
-      slots[index].replaceChildren();
-      rendered.delete(index);
-      changed = true;
+      if (unload(index)) changed = true;
     }
     if (changed) onPagesChanged();
   }
@@ -115,11 +118,12 @@ export function createPdfScroll({ source, view, page, onPagesChanged }) {
       if (!rendered.has(i)) return void load(i);
     }
   }
-  async function go(index, offset, nextWidth, legacyOffset, initial) {
+  async function go(index, offset, nextWidth, legacyOffset) {
     if (width !== nextWidth) {
       prune(0, -1);
       width = nextWidth;
       root.style.setProperty('--pdf-width', width + 'px');
+      if (translated) for (const slot of slots) slot.style.removeProperty('--pdf-height');
     }
     if (root.parentElement !== page) page.replaceChildren(root);
     resizeTail();
@@ -127,18 +131,27 @@ export function createPdfScroll({ source, view, page, onPagesChanged }) {
     const request = {};
     loading = request;
     prune(Math.max(0, index - 2), Math.min(last, pageAt(view.scrollTop + view.clientHeight) + 2));
-    await load(index, initial);
+    await load(index, translated);
     if (loading !== request || disposed) return;
-    if (legacyOffset && pageAt(view.scrollTop) === index && ratios.has(index)) {
+    if (legacyOffset && pageAt(view.scrollTop) === index) {
       // Older libraries stored progress through the single-page scroll range.
-      const oldSpan = Math.max(0, width * ratios.get(index) + 75 - view.clientHeight);
+      const oldSpan = Math.max(0, slots[index].offsetHeight + 75 - view.clientHeight);
       view.scrollTop = top(index) + offset * oldSpan;
     }
     loading = null;
     schedule();
   }
   return {
-    go, top, span, fraction, seek, schedule, rendered,
+    go, top, span, fraction, seek, schedule, rendered, language,
+    reflow(index, offset) {
+      resizeTail();
+      seek(index, offset);
+      schedule();
+    },
+    invalidate(index) {
+      if (unload(index)) onPagesChanged(index);
+      schedule();
+    },
     position: () => pageAt(view.scrollTop),
     dispose() {
       disposed = true;
