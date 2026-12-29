@@ -918,7 +918,11 @@ app.once('browser-window-created', (_, win) => {
       await exec("el('generate').click()");
       await until("el('answer').value.includes('آزمایشی')");
       await exec("el('assistant').querySelector('.close').click()");
-      await until("currentPdf()?.querySelector('.translated-page') && !currentPdf().querySelector('.pdf')");
+      // The old Persian-only page stays mounted until the dialog's close handler
+      // reloads the newly saved translation. Wait for that content before switching modes.
+      await until(
+        "currentPdf() === pdfPage(1) && currentPdf()?.querySelector('.translated-page .tr-line')?.textContent.includes('آزمایشی') && !currentPdf().querySelector('.pdf')",
+      );
       await exec("el('languageMode').value='both';el('languageMode').dispatchEvent(new Event('change'))");
       await until(
         "!!currentPdf()?.querySelector('.pdf-bilingual .pdf') && !!currentPdf()?.querySelector('.tr-line:not(.untranslated)')",

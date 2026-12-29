@@ -21,6 +21,25 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run make
+      - name: Verify the macOS disk image and packaged app
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          images=(out/make/*.dmg)
+          test "${#images[@]}" -eq 1
+          hdiutil verify "${images[0]}"
+          mount_dir="$(mktemp -d)"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "${images[0]}"
+          trap 'hdiutil detach "$mount_dir"' EXIT
+          app="$mount_dir/Luma.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          lipo "$app/Contents/MacOS/Luma" -verify_arch "$(uname -m)"
+          "$app/Contents/MacOS/Luma" --user-data-dir="$RUNNER_TEMP/luma-check" &
+          pid=$!
+          sleep 10
+          kill -TERM "$pid"
+          wait "$pid" || test "$?" -eq 143
       - uses: actions/upload-artifact@v4
         with:
           name: Luma-${{ matrix.os }}

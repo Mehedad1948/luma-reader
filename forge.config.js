@@ -6,6 +6,16 @@ module.exports = {
     },
     appBundleId: 'org.lumareader.desktop',
     icon: 'icon',
+    // Re-sign the renamed Electron bundle and helpers with a local signature.
+    // Ad-hoc signatures have no Developer ID team for hardened library validation.
+    osxSign: {
+      identity: '-',
+      identityValidation: false,
+      continueOnError: false,
+      preEmbedProvisioningProfile: false,
+      preAutoEntitlements: false,
+      optionsForFile: () => ({ timestamp: 'none', hardenedRuntime: false, entitlements: [] }),
+    },
     ignore: /^\/(?!dist(?:\/|$)|package\.json$)/,
     prune: false,
   },
