@@ -163,7 +163,8 @@ app.once('browser-window-created', (_, win) => {
       await delay(120);
       assert(await exec("hoverInk('mint')"), 'hover should show toolbar');
       await snap('hover');
-      await exec("ink('rose')");
+      // The toolbar can time out while capturePage waits for the compositor.
+      await exec("hoverInk('mint');ink('rose')");
       assert(await exec("!CSS.highlights.has('mint')&&hoverInk('rose')"));
       await exec("el('selectionBar').querySelector('.copyText').click()");
       assert.equal(await exec('window.copied'), selectedText);
@@ -248,19 +249,24 @@ app.once('browser-window-created', (_, win) => {
       await exec("el('hideSidebar').click(); hoverInk('notes'); el('selectionBar').querySelector('.eraseNote').click()");
       console.log('Reader notes can be saved, revisited, edited, and removed independently of their highlight.');
       await exec("el('readingButton').click()");
-      for (const width of [240, 1600, 600]) {
-        await exec(`el('columnWidth').value=${width};el('columnWidth').dispatchEvent(new Event('input'))`);
+      const checkColumnWidth = async (width) => {
         assert(
           await exec(
             `Math.abs(document.querySelector('#page article').getBoundingClientRect().width - Math.min(${width}, el('page').clientWidth - 40)) < 1`,
           ),
         );
+      };
+      for (const width of [240, 1600, 600]) {
+        await exec(`el('columnWidth').value=${width};el('columnWidth').dispatchEvent(new Event('input'))`);
+        await checkColumnWidth(width);
         assert.equal(await exec("el('widthValue').textContent"), width.toLocaleString('fa') + ' پیکسل');
       }
       await exec("el('toc').click()");
-      assert.equal(await exec("document.querySelector('#page article').getBoundingClientRect().width"), 600);
+      assert(await exec("el('sidebar').offsetWidth > 0"));
+      await checkColumnWidth(600);
       assert.equal(await exec('localStorage.columnWidthPx'), '600');
       await exec("el('hideSidebar').click()");
+      await checkColumnWidth(600);
       await exec("el('larger').click()");
       assert.equal(
         await exec("getComputedStyle(document.querySelector('#page article')).fontSize"),
